@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منوی کافه - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="css/style.css">
+    <meta name="theme-color" content="#1C1410">
+</head>
+<body class="pub">
+    <main class="pub-narrow">
+        <h1 id="cafeName" style="text-align:center; font-size:26px; font-weight:800; margin:8px 0 4px;">منوی کافه</h1>
+        <p id="menuHint" class="pub-hint" style="text-align:center; margin-bottom:20px;">قیمت‌ها به تومان است.</p>
+        <input type="text" id="menuSearch" placeholder="جستجو در منو…" autocomplete="off" hidden>
+        <div id="menuContent"><p style="text-align:center;">در حال بارگذاری...</p></div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/ui.js"></script>
+    <script>
+        const { html } = UI;
+        const $ = id => document.getElementById(id);
+        const cafeId = new URLSearchParams(window.location.search).get('cafe');
+        let menu = {};
+
+        async function loadMenu() {
+            if (!cafeId) {
+                $('cafeName').textContent = 'کافه مشخص نشده است.';
+                $('menuContent').innerHTML = '';
+                return;
+            }
+            try {
+                const result = await api.get(`/public/cafes/${encodeURIComponent(cafeId)}/menu`);
+                $('cafeName').textContent = result.cafe.name;
+                document.title = `منوی ${result.cafe.name}`;
+                menu = result.menu;
+                $('menuSearch').hidden = false;
+                renderMenu();
+            } catch (err) {
+                $('cafeName').textContent = 'منوی کافه';
+                $('menuContent').innerHTML = UI.stateError(err.message || 'خطا در بارگذاری منو.');
+            }
+        }
+
+        function renderMenu() {
+            const q = $('menuSearch').value.trim();
+            const box = $('menuContent');
+            const categories = Object.keys(menu);
+            if (categories.length === 0) { box.innerHTML = UI.stateEmpty('محصولی در منو ثبت نشده است', ''); return; }
+
+            const sections = categories
+                .map(name => [name, menu[name].filter(p => !q || p.name.includes(q))])
+                .filter(([, items]) => items.length > 0);
+            if (sections.length === 0) { box.innerHTML = UI.stateEmpty('موردی با این جستجو پیدا نشد', ''); return; }
+
+            box.innerHTML = sections.map(([name, items]) => html`<section class="ui-card">
+                <div class="ui-card-hd"><h2>${name}</h2></div>
+                ${items.map(p => html`<div class="item-row"><span class="name">${p.name}</span><span class="price">${Number(p.price).toLocaleString()} تومان</span></div>`)}
+            </section>`).join('');
+        }
+
+        $('menuSearch').addEventListener('input', renderMenu);
+        loadMenu();
+    </script>
+</body>
+</html>

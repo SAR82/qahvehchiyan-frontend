@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت مرکزی - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="manifest" href="../manifest.json">
+    <meta name="theme-color" content="#1C1410">
+    <style>
+        [hidden] { display: none !important; }
+        .ad-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+        .ad-tools input { margin: 0; max-width: 280px; }
+        .ad-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+        .ad-chip { width: auto; margin: 0; min-height: 32px; padding: 0 12px; border-radius: 99px; background: var(--ui-card); color: var(--ui-tx); border: 1px solid var(--ui-line); font-size: 13px; font-weight: 500; }
+        .ad-chip:hover { background: var(--ui-dim); }
+        .ad-chip.ui-on, .ad-chip.ui-on:hover { background: var(--ui-head); color: var(--ui-bg); }
+        .ad-form label { display: block; font-size: 12px; font-weight: 700; color: var(--ui-brass-d); margin: 0 0 4px; }
+        .ad-form input { margin-bottom: 12px; }
+        .ad-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+        .jp-popup { z-index: 2500 !important; }
+        .ad-red { color: var(--ui-brick); font-weight: 700; }
+    </style>
+</head>
+<body>
+    <div id="pageContent">
+        <!-- نمای کلی -->
+        <div id="tab-overview" class="tab-content" style="display:none;">
+            <div id="overviewStats" class="ui-stats" style="grid-template-columns:repeat(3,minmax(0,1fr));"></div>
+            <div class="ui-card"><div class="ui-card-hd"><h2>در انتظار تأیید</h2></div><div id="ovPending" class="ui-table-wrap"></div></div>
+            <div class="ui-card"><div class="ui-card-hd"><h2>اشتراک رو به پایان (۷ روز یا کمتر)</h2></div><div id="ovExpiring" class="ui-table-wrap"></div></div>
+        </div>
+
+        <!-- کافه‌ها -->
+        <div id="tab-cafes" class="tab-content" style="display:none;">
+            <div class="ui-card">
+                <div class="ad-tools">
+                    <input type="text" id="cafeSearch" placeholder="جستجوی نام کافه یا شماره مالک…" autocomplete="off">
+                    <div class="ad-chips" id="cafeFilters"></div>
+                </div>
+                <div id="cafeList" class="ui-table-wrap"></div>
+            </div>
+        </div>
+
+        <!-- پلن‌ها -->
+        <div id="tab-plans" class="tab-content" style="display:none;">
+            <div class="ui-card"><div id="planList" class="ui-table-wrap"></div></div>
+        </div>
+
+        <!-- گزارش مالی -->
+        <div id="tab-finance" class="tab-content" style="display:none;">
+            <div class="ui-card">
+                <div class="ad-tools" style="margin:0;">
+                    <input type="text" id="finFrom" data-jalali-picker placeholder="از تاریخ" dir="ltr">
+                    <input type="text" id="finTo" data-jalali-picker placeholder="تا تاریخ" dir="ltr">
+                    <button type="button" class="ui-btn" id="finApply">نمایش</button>
+                </div>
+            </div>
+            <div id="finSummary"></div>
+            <div class="ui-card"><div class="ui-card-hd"><h2>فروش و هزینه‌ی هر کافه</h2></div><div id="finPerCafe" class="ui-table-wrap"></div></div>
+        </div>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/adminAuth.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/jalali.js"></script>
+    <script>
+        requireAdminAuth();
+        const { html, raw } = UI;
+        const $ = id => document.getElementById(id);
+        const money = n => Number(n || 0).toLocaleString();
+        const admin = getAdmin() || {};
+        // تا وقتی /admin/me نقش را تأیید نکرده، دکمه‌ی «ورود به پنل» فعال می‌ماند و Backend تصمیم می‌گیرد
+        let canImpersonate = true;
+        const apiErr = err => UI.apiError(err, { admin: true });
+        const firstError = err => UI.errorText(err);
+
+        const ADMIN_NAV = [
+            { group: 'مدیریت مرکزی', label: 'نمای کلی', page: 'dashboard.html', key: 'overview' },
+            { group: 'مدیریت مرکزی', label: 'کافه‌ها', page: 'dashboard.html', key: 'cafes' },
+            { group: 'مدیریت مرکزی', label: 'پلن‌ها', page: 'dashboard.html', key: 'plans' },
+            { group: 'مدیریت مرکزی', label: 'گزارش مالی', page: 'dashboard.html', key: 'finance' },
+        ];
+        const shell = UI.mountShell({
+            content: '#pageContent', title: 'مدیریت مرکزی', crumbs: ['مدیریت مرکزی'],
+            nav: ADMIN_NAV, defaultKey: 'overview', user: admin,
+            cafeLabel: 'مدیریت مرکزی', roleLabel: admin.role === 'super_admin' ? 'مدیر ارشد' : (admin.role ? 'مدیر' : ''), logout: adminLogout,
+        });
+
+        const TITLES = { overview: 'نمای کلی', cafes: 'کافه‌ها', plans: 'پلن‌ها', finance: 'گزارش مالی' };
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            $(`tab-${tab}`).style.display = 'block';
+            UI.setPage(TITLES[tab], ['مدیریت مرکزی', TITLES[tab]]);
+            shell.actions.innerHTML = tab === 'cafes' ? '<button type="button" class="ui-btn" data-pa="new-cafe">ساخت کافه جدید</button>'
+                : tab === 'plans' ? '<button type="button" class="ui-btn" data-pa="new-plan">افزودن پلن</button>' : '';
+            if (tab === 'overview') loadOverview();
+            if (tab === 'cafes') loadCafes();
+            if (tab === 'plans') loadPlans();
+            if (tab === 'finance') loadFinance();
+        }
+        shell.actions.addEventListener('click', e => {
+            const t = e.target.closest('[data-pa]');
+            if (!t) return;
+            if (t.dataset.pa === 'new-cafe') openCafeForm();
+            if (t.dataset.pa === 'new-plan') openPlanForm();
+        });
+        function route() {
+            let tab = location.hash.slice(1);
+            if (!TITLES[tab]) { tab = 'overview'; history.replaceState(null, '', '#overview'); }
+            switchTab(tab);
+        }
+        window.addEventListener('hashchange', route);
+
+        // ---------- کافه‌ها ----------
+        const STATUS = {
+            pending: { label: 'در انتظار تأیید', cls: 'ui-pending' },
+            approved: { label: 'تأییدشده', cls: 'ui-ok' },
+            rejected: { label: 'ردشده', cls: 'ui-bad' },
+            suspended: { label: 'معلق', cls: 'ui-bad' },
+        };
+        // اقدام‌های معتبر برای هر وضعیت: [وضعیت مقصد، برچسب دکمه]
+        const TRANSITIONS = {
+            pending: [['approved', 'تأیید'], ['rejected', 'رد']],
+            approved: [['suspended', 'تعلیق']],
+            rejected: [['approved', 'تأیید']],
+            suspended: [['approved', 'رفع تعلیق']],
+        };
+        let cafes = [];
+        let cafeFilter = '';
+        let cafeBusy = false;
+
+        async function fetchCafes() { cafes = await api_get_cafes(); }
+        const api_get_cafes = () => adminApi.get('/admin/cafes');
+
+        async function loadCafes() {
+            const box = $('cafeList');
+            if (cafes.length === 0) box.innerHTML = UI.stateLoading();
+            try { await fetchCafes(); renderCafes(); } catch (err) { box.innerHTML = UI.stateError(err.message); apiErr(err); }
+        }
+
+        function daysCell(c) {
+            if (c.days_remaining === null || c.days_remaining === undefined) return '<span class="cs-hint">بدون اشتراک</span>';
+            return `<span class="${c.days_remaining <= 5 ? 'ad-red' : ''}">${c.days_remaining} روز مانده</span>`;
+        }
+
+        function renderCafes() {
+            const filters = [['', 'همه'], ['pending', 'در انتظار تأیید'], ['approved', 'تأییدشده'], ['rejected', 'ردشده'], ['suspended', 'معلق']];
+            $('cafeFilters').innerHTML = filters.map(([k, l]) => html`<button type="button" class="ad-chip${k === cafeFilter ? ' ui-on' : ''}" data-filter="${k}">${l}</button>`).join('');
+
+            const box = $('cafeList');
+            if (cafes.length === 0) { box.innerHTML = UI.stateEmpty('کافه‌ای ثبت نشده', 'با «ساخت کافه جدید» اولین کافه را بسازید.'); return; }
+            const q = $('cafeSearch').value.trim();
+            const list = cafes.filter(c => (!cafeFilter || c.status === cafeFilter) &&
+                (!q || c.name.includes(q) || String((c.owner && c.owner.phone) || '').includes(q)));
+            if (list.length === 0) { box.innerHTML = UI.stateEmpty('کافه‌ای با این جستجو پیدا نشد', ''); return; }
+
+            box.innerHTML = html`<table class="ui-table">
+                <thead><tr><th>کافه</th><th>مالک</th><th>وضعیت</th><th>اشتراک</th><th>عملیات</th></tr></thead>
+                <tbody>${list.map(c => html`<tr>
+                    <td><b>${c.name}</b></td>
+                    <td class="ui-num" dir="ltr" style="text-align:right;">${(c.owner && c.owner.phone) || '—'}</td>
+                    <td><span class="ui-badge ${(STATUS[c.status] || {}).cls || ''}">${(STATUS[c.status] || {}).label || c.status}</span></td>
+                    <td>${raw(daysCell(c))}</td>
+                    <td><div class="ad-acts">
+                        ${(TRANSITIONS[c.status] || []).map(([to, label]) => html`<button type="button" class="ui-btn ui-sm${to === 'approved' ? '' : ' ui-outline'}" data-act="status" data-to="${to}" data-id="${c.id}">${label}</button>`)}
+                        <button type="button" class="ui-btn ui-outline ui-sm" data-act="activate" data-id="${c.id}">فعال‌سازی اشتراک</button>
+                        <button type="button" class="ui-btn ui-outline ui-sm" data-act="impersonate" data-id="${c.id}" ${canImpersonate ? '' : raw('disabled title="فقط مدیر ارشد"')}>ورود به پنل</button>
+                        <button type="button" class="ui-btn ui-danger ui-sm" data-act="delete" data-id="${c.id}">حذف</button>
+                    </div></td></tr>`)}</tbody></table>`;
+        }
+
+        $('cafeSearch').addEventListener('input', renderCafes);
+        $('cafeFilters').addEventListener('click', e => {
+            const b = e.target.closest('[data-filter]');
+            if (b) { cafeFilter = b.dataset.filter; renderCafes(); }
+        });
+        // اقدام‌های هر دو جدول (کافه‌ها و نمای کلی)
+        document.addEventListener('click', e => {
+            const t = e.target.closest('[data-act]');
+            if (!t || t.disabled) return;
+            const c = cafes.find(x => String(x.id) === t.dataset.id);
+            if (!c) return;
+            switch (t.dataset.act) {
+                case 'status': return updateStatus(c, t.dataset.to);
+                case 'activate': return activateSubscription(c);
+                case 'impersonate': return impersonateCafe(c);
+                case 'delete': return deleteCafe(c);
+            }
+        });
+
+        async function updateStatus(c, status) {
+            if (cafeBusy) return;
+            cafeBusy = true;
+            try {
+                await adminApi.patch(`/admin/cafes/${c.id}/status`, { status });
+                UI.toast(`وضعیت «${c.name}» به «${STATUS[status].label}» تغییر کرد.`, 'ok');
+                await refreshAll();
+            } catch (err) { apiErr(err); }
+            cafeBusy = false;
+        }
+
+        async function activateSubscription(c) {
+            const ok = await UI.confirm({
+                title: `فعال‌سازی اشتراک «${c.name}»`,
+                message: 'اشتراک این کافه با پلن شماره ۱ فعال می‌شود؛ اگر اشتراک فعال دارد، به مدت آن پلن تمدید می‌شود.',
+                confirmText: 'فعال‌سازی',
+            });
+            if (!ok || cafeBusy) return;
+            cafeBusy = true;
+            try {
+                await adminApi.post(`/admin/cafes/${c.id}/activate-subscription`, { plan_id: 1 });
+                UI.toast('اشتراک با موفقیت فعال شد.', 'ok');
+                await refreshAll();
+            } catch (err) { apiErr(err); }
+            cafeBusy = false;
+        }
+
+        async function impersonateCafe(c) {
+            try {
+                const result = await adminApi.post(`/admin/cafes/${c.id}/impersonate`, {});
+                saveAuth(result.token, result.user);
+                localStorage.setItem('impersonation', JSON.stringify({ cafe: c.name, at: Date.now() }));
+                window.location.href = '../manage.html';
+            } catch (err) { apiErr(err); }
+        }
+
+        function deleteCafe(c) {
+            const dlg = UI.dialog({
+                title: `حذف «${c.name}»`,
+                content: html`<p style="margin-bottom:10px;">این کافه و تمام محصولات، سفارش‌ها و کاربرانش برای همیشه حذف می‌شود. برای تأیید، نام کافه را دقیقاً بنویسید:</p>
+                    <div class="ad-form"><input type="text" id="delName" autocomplete="off" placeholder="${c.name}"></div>`,
+                actions: [
+                    {
+                        label: 'حذف برای همیشه', variant: 'danger', close: false,
+                        onClick: async close => {
+                            if (dlg.body.querySelector('#delName').value.trim() !== c.name) { UI.toast('نام کافه با متن واردشده یکی نیست.', 'err'); return false; }
+                            if (cafeBusy) return false;
+                            cafeBusy = true;
+                            try {
+                                await adminApi.delete(`/admin/cafes/${c.id}`);
+                                UI.toast('کافه حذف شد.', 'ok');
+                                close(true);
+                                await refreshAll();
+                            } catch (err) { apiErr(err); }
+                            cafeBusy = false;
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#delName').focus();
+        }
+
+        function openCafeForm() {
+            const dlg = UI.dialog({
+                title: 'ساخت کافه جدید',
+                content: html`<div class="ad-form">
+                    <label for="cfName">نام کافه</label><input type="text" id="cfName" autocomplete="off">
+                    <label for="cfPhone">شماره تلفن مالک</label><input type="text" id="cfPhone" dir="ltr" inputmode="tel" placeholder="09123456789">
+                    <div class="cs-hint">رمزی لازم نیست؛ مالک با کد پیامکی به همین شماره وارد می‌شود.</div></div>`,
+                actions: [
+                    {
+                        label: 'ساخت کافه', close: false,
+                        onClick: async close => {
+                            if (cafeBusy) return false;
+                            const cafe_name = dlg.body.querySelector('#cfName').value.trim();
+                            const owner_phone = UI.normalizeDigits(dlg.body.querySelector('#cfPhone').value.trim());
+                            if (!cafe_name || !owner_phone) { UI.toast('نام کافه و شماره‌ی مالک الزامی است.', 'err'); return false; }
+                            cafeBusy = true;
+                            try {
+                                await adminApi.post('/admin/cafes', { cafe_name, owner_phone });
+                                UI.toast('کافه ساخته شد.', 'ok');
+                                close(true);
+                                await refreshAll();
+                            } catch (err) { if (err && err.status === 422) UI.toast(firstError(err), 'err'); else apiErr(err); }
+                            cafeBusy = false;
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#cfName').focus();
+        }
+
+        async function refreshAll() {
+            const tab = location.hash.slice(1) || 'overview';
+            if (tab === 'overview') await loadOverview(); else await loadCafes();
+        }
+
+        // ---------- نمای کلی ----------
+        async function loadOverview() {
+            try {
+                const [stats, list] = await Promise.all([adminApi.get('/admin/dashboard'), adminApi.get('/admin/cafes')]);
+                cafes = list;
+                $('overviewStats').innerHTML = html`
+                    <div class="ui-stat"><small>کل کافه‌ها</small><b>${stats.cafes.total}</b></div>
+                    <div class="ui-stat${stats.cafes.pending > 0 ? ' ui-warn' : ''}"><small>در انتظار تأیید</small><b>${stats.cafes.pending}</b></div>
+                    <div class="ui-stat"><small>تأییدشده</small><b>${stats.cafes.approved}</b></div>
+                    <div class="ui-stat"><small>اشتراک فعال</small><b>${stats.subscriptions.active}</b></div>
+                    <div class="ui-stat"><small>درآمد کل (تومان)</small><b>${money(stats.revenue.total)}</b></div>
+                    <div class="ui-stat"><small>درآمد این ماه (تومان)</small><b>${money(stats.revenue.this_month)}</b></div>`;
+                const pending = cafes.filter(c => c.status === 'pending');
+                $('ovPending').innerHTML = pending.length === 0 ? UI.stateEmpty('کافه‌ی در انتظار تأییدی نیست', '')
+                    : html`<table class="ui-table"><tbody>${pending.map(c => html`<tr><td><b>${c.name}</b></td><td class="ui-num" dir="ltr" style="text-align:right;">${(c.owner && c.owner.phone) || '—'}</td>
+                        <td><div class="ad-acts"><button type="button" class="ui-btn ui-sm" data-act="status" data-to="approved" data-id="${c.id}">تأیید</button>
+                        <button type="button" class="ui-btn ui-outline ui-sm" data-act="status" data-to="rejected" data-id="${c.id}">رد</button></div></td></tr>`)}</tbody></table>`;
+                const exp = cafes.filter(c => c.days_remaining !== null && c.days_remaining !== undefined && c.days_remaining <= 7);
+                $('ovExpiring').innerHTML = exp.length === 0 ? UI.stateEmpty('اشتراک رو به پایانی نیست', '')
+                    : html`<table class="ui-table"><tbody>${exp.map(c => html`<tr><td><b>${c.name}</b></td><td class="ad-red">${c.days_remaining} روز مانده</td>
+                        <td><button type="button" class="ui-btn ui-outline ui-sm" data-act="activate" data-id="${c.id}">فعال‌سازی اشتراک</button></td></tr>`)}</tbody></table>`;
+            } catch (err) { $('overviewStats').innerHTML = UI.stateError(err.message); apiErr(err); }
+        }
+
+        // ---------- پلن‌ها ----------
+        let plans = [];
+        async function loadPlans() {
+            const box = $('planList');
+            if (plans.length === 0) box.innerHTML = UI.stateLoading();
+            try {
+                plans = await adminApi.get('/admin/plans');
+                if (plans.length === 0) { box.innerHTML = UI.stateEmpty('پلنی تعریف نشده', 'با «افزودن پلن» اولین پلن را بسازید.'); return; }
+                box.innerHTML = html`<table class="ui-table"><thead><tr><th>نام</th><th>قیمت (تومان)</th><th>مدت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                    <tbody>${plans.map(p => html`<tr>
+                        <td><b>${p.name}</b></td><td class="ui-num">${money(p.price)}</td><td>${p.duration_days} روز</td>
+                        <td><span class="ui-badge ${p.is_active ? 'ui-ok' : 'ui-pending'}">${p.is_active ? 'فعال' : 'غیرفعال'}</span></td>
+                        <td><div class="ad-acts"><button type="button" class="ui-btn ui-outline ui-sm" data-plan-act="toggle" data-id="${p.id}">${p.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
+                        <button type="button" class="ui-btn ui-danger ui-sm" data-plan-act="delete" data-id="${p.id}">حذف</button></div></td></tr>`)}</tbody></table>`;
+            } catch (err) { box.innerHTML = UI.stateError(err.message); apiErr(err); }
+        }
+        $('planList').addEventListener('click', async e => {
+            const t = e.target.closest('[data-plan-act]');
+            if (!t) return;
+            const p = plans.find(x => String(x.id) === t.dataset.id);
+            if (!p) return;
+            try {
+                if (t.dataset.planAct === 'toggle') {
+                    await adminApi.patch(`/admin/plans/${p.id}`, { is_active: !p.is_active });
+                    loadPlans();
+                } else {
+                    const ok = await UI.confirm({ title: `حذف «${p.name}»`, message: 'این پلن حذف شود؟', confirmText: 'حذف', danger: true });
+                    if (!ok) return;
+                    await adminApi.delete(`/admin/plans/${p.id}`);
+                    UI.toast('پلن حذف شد.', 'ok');
+                    loadPlans();
+                }
+            } catch (err) { apiErr(err); }
+        });
+
+        let savingPlan = false;
+        function openPlanForm() {
+            const dlg = UI.dialog({
+                title: 'افزودن پلن جدید',
+                content: html`<div class="ad-form">
+                    <label for="plName">نام پلن</label><input type="text" id="plName" autocomplete="off">
+                    <label for="plPrice">قیمت (تومان)</label><input type="number" id="plPrice" min="0">
+                    <label for="plDays">مدت اعتبار (روز)</label><input type="number" id="plDays" min="1"></div>`,
+                actions: [
+                    {
+                        label: 'افزودن پلن', close: false,
+                        onClick: async close => {
+                            if (savingPlan) return false;
+                            const q = s => dlg.body.querySelector(s);
+                            const name = q('#plName').value.trim(), price = q('#plPrice').value, days = q('#plDays').value;
+                            if (!name || price === '' || days === '') { UI.toast('همه‌ی فیلدها الزامی است.', 'err'); return false; }
+                            savingPlan = true;
+                            try {
+                                await adminApi.post('/admin/plans', { name, price: Number(price), duration_days: Number(days) });
+                                UI.toast('پلن افزوده شد.', 'ok');
+                                close(true);
+                                loadPlans();
+                            } catch (err) { if (err && err.status === 422) UI.toast(firstError(err), 'err'); else apiErr(err); }
+                            savingPlan = false;
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#plName').focus();
+        }
+
+        // ---------- گزارش مالی ----------
+        $('finApply').addEventListener('click', () => loadFinance());
+        async function loadFinance() {
+            const f = $('finFrom'), t = $('finTo');
+            if (!f.value || !t.value) {
+                const now = new Date();
+                const [jy, jm] = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+                f.value = toPersianDigits(`${jy}/${String(jm).padStart(2, '0')}/01`);
+                t.value = toPersianDigits(todayJalaliString());
+            }
+            const from = jalaliInputToGregorianISO(f.value), to = jalaliInputToGregorianISO(t.value);
+            if (!from || !to) { UI.toast('بازه‌ی تاریخ نامعتبر است.', 'err'); return; }
+            if (from > to) { UI.toast('تاریخ شروع باید قبل از تاریخ پایان باشد.', 'err'); return; }
+            $('finSummary').innerHTML = $('finPerCafe').innerHTML = UI.stateLoading();
+            try {
+                const s = await adminApi.get(`/admin/financial/summary?from=${from}&to=${to}`);
+                $('finSummary').innerHTML = html`<div class="ui-stats" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                    <div class="ui-stat"><small>درآمد پلتفرم (اشتراک‌ها)</small><b>${money(s.platform_revenue)}</b></div>
+                    <div class="ui-stat"><small>مجموع فروش همه‌ی کافه‌ها</small><b>${money(s.cafes_total_income)}</b></div>
+                    <div class="ui-stat"><small>مجموع هزینه‌ی همه‌ی کافه‌ها</small><b>${money(s.cafes_total_expense)}</b></div></div>`;
+                if (cafes.length === 0) cafes = await adminApi.get('/admin/cafes');
+                const names = {}; cafes.forEach(c => { names[c.id] = c.name; });
+                const per = await adminApi.get(`/admin/financial/per-cafe?from=${from}&to=${to}`);
+                const ids = Object.keys(per);
+                $('finPerCafe').innerHTML = ids.length === 0 ? UI.stateEmpty('داده‌ای در این بازه نیست', '')
+                    : html`<table class="ui-table"><thead><tr><th>کافه</th><th>درآمد (تومان)</th><th>هزینه (تومان)</th></tr></thead>
+                        <tbody>${ids.map(id => {
+                            const rows = per[id];
+                            const income = (rows.find(r => r.type === 'income') || {}).total || 0;
+                            const expense = (rows.find(r => r.type === 'expense') || {}).total || 0;
+                            return html`<tr><td><b>${names[id] || `کافه #${id}`}</b></td><td class="ui-num">${money(income)}</td><td class="ui-num">${money(expense)}</td></tr>`;
+                        })}</tbody></table>`;
+            } catch (err) { $('finSummary').innerHTML = UI.stateError(err.message); $('finPerCafe').innerHTML = ''; apiErr(err); }
+        }
+
+        // نقش واقعی ادمین را از سرور می‌گیریم (مقدار ذخیره‌شده‌ی ورود ممکن است ناقص باشد)
+        adminApi.get('/admin/me').then(me => {
+            if (!me) return;
+            try { localStorage.setItem('admin_user', JSON.stringify(me)); } catch (e) { /* ignore */ }
+            canImpersonate = me.role === 'super_admin';
+            $('ui-role').textContent = me.role === 'super_admin' ? 'مدیر ارشد' : (me.role || '');
+            if (cafes.length) renderCafes();
+        }).catch(() => { /* اگر شکست خورد، Backend هنگام کلیک تصمیم می‌گیرد */ });
+
+        route();
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('../sw.js');
+        }
+    </script>
+</body>
+</html>

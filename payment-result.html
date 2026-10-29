@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نتیجه پرداخت - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="pub">
+    <main class="pub-auth">
+        <div class="pub-card" style="text-align:center;">
+            <a class="pub-brand" href="home.html" style="justify-content:center; margin-bottom:18px;"><i>ق</i>قهوه‌چیان</a>
+            <h2 id="resultTitle" style="margin-bottom:10px;"></h2>
+            <p id="resultText" style="margin-bottom:20px;"></p>
+            <button type="button" id="resultBtn" class="ui-btn ui-block"></button>
+        </div>
+    </main>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const status = params.get('status');
+        const refId = params.get('ref_id');
+        const isContribution = params.get('type') === 'contribution'; // 'contribution' یا خالی (اشتراک)
+
+        const messages = {
+            success: {
+                title: 'پرداخت موفق',
+                text: isContribution
+                    ? `از حمایت شما سپاسگزاریم. کد پیگیری: ${refId}`
+                    : `اشتراک شما با موفقیت فعال شد. کد پیگیری: ${refId}`,
+                color: '#2E6B2A',
+            },
+            failed: { title: 'پرداخت ناموفق', text: 'پرداخت تایید نشد. لطفاً دوباره تلاش کنید.', color: '#8B4A3B' },
+            cancelled: { title: 'پرداخت لغو شد', text: 'شما پرداخت را لغو کردید.', color: '#8B4A3B' },
+            already_processed: { title: 'قبلاً پردازش شده', text: 'این تراکنش قبلاً بررسی شده است.', color: '#B08856' },
+        };
+        const info = messages[status] || { title: 'خطا', text: 'وضعیت نامشخص.', color: '#8B4A3B' };
+
+        // فقط textContent: مقدار ref_id از آدرس می‌آید و نباید به‌عنوان HTML تفسیر شود
+        const title = document.getElementById('resultTitle');
+        title.textContent = info.title;
+        title.style.color = info.color;
+        document.getElementById('resultText').textContent = info.text;
+
+        const btn = document.getElementById('resultBtn');
+        btn.textContent = isContribution ? 'بازگشت به صفحه اصلی' : 'رفتن به پنل مدیریت';
+        btn.addEventListener('click', () => {
+            window.location.href = isContribution ? 'home.html' : 'manage.html';
+        });
+    </script>
+</body>
+</html>

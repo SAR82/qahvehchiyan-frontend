@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اشتراک - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="pub">
+    <header class="pub-top">
+        <div class="pub-top-in">
+            <a class="pub-brand" href="home.html"><i>ق</i>قهوه‌چیان</a>
+            <nav class="pub-nav">
+                <a class="ui-btn ui-outline ui-sm" id="panelLink" href="manage.html">پنل مدیریت</a>
+                <button type="button" class="ui-btn ui-outline ui-sm" id="logoutBtn">خروج</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="pub-narrow">
+        <h1 style="font-size:24px; font-weight:800; margin-bottom:16px;">اشتراک کافه</h1>
+        <div id="statusBox" class="ui-card"></div>
+        <h2 class="pub-h2" style="margin:20px 0 12px;">خرید / تمدید اشتراک</h2>
+        <div id="plansList"><p>در حال بارگذاری...</p></div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/jalali.js"></script>
+    <script>
+        requireAuth();
+        const { html } = UI;
+        const $ = id => document.getElementById(id);
+        const user = getUser() || {};
+        $('panelLink').href = UI.homeFor(user.role);
+        $('logoutBtn').addEventListener('click', logout);
+
+        // پلن انتخاب‌شده در صفحه‌ی اصلی (فقط برجسته می‌شود؛ خرید با کلیک کاربر است)
+        const chosenPlan = new URLSearchParams(location.search).get('plan') || (() => { try { return sessionStorage.getItem('pending_plan'); } catch (e) { return null; } })();
+
+        function jalaliFromIso(iso) {
+            const [y, m, d] = String(iso).split('-').map(Number);
+            if (!y || !m || !d) return String(iso);
+            const [jy, jm, jd] = gregorianToJalali(y, m, d);
+            return toPersianDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+        }
+
+        async function loadStatus() {
+            const box = $('statusBox');
+            try {
+                const s = await api.get('/subscription-status');
+                if (s.cafe_status !== 'approved') {
+                    box.innerHTML = html`<p style="color:var(--ui-brick);">وضعیت کافه: ${s.cafe_status === 'pending' ? 'در انتظار تایید مدیریت' : 'معلق/رد‌شده'}</p>`;
+                    return;
+                }
+                if (!s.has_active_subscription) {
+                    box.innerHTML = html`<p style="color:var(--ui-brick); font-weight:700;">اشتراک شما فعال نیست. برای دسترسی به پنل، یک پلن خریداری کنید.</p>`;
+                    return;
+                }
+                const urgent = s.days_remaining <= 5;
+                box.innerHTML = html`
+                    <p>پلن فعلی: <strong>${s.plan_name}</strong></p>
+                    <p style="${urgent ? 'color:var(--ui-brick); font-weight:700;' : ''}">${s.days_remaining} روز تا پایان اشتراک باقی مانده (تا ${jalaliFromIso(s.end_date)})</p>`;
+            } catch (err) {
+                box.innerHTML = UI.stateError(UI.errorText(err));
+            }
+        }
+
+        let buying = false;
+        async function loadPlans() {
+            const list = $('plansList');
+            if (user.role && user.role !== 'owner') {
+                list.innerHTML = UI.stateEmpty('خرید اشتراک فقط برای مالک کافه است', 'برای تمدید، از مالک کافه بخواهید این صفحه را باز کند.');
+                return;
+            }
+            try {
+                const plans = await api.get('/subscription-plans');
+                list.innerHTML = plans.map(p => html`<div class="pub-plan${String(p.id) === String(chosenPlan) ? ' pub-on' : ''}" id="plan-${p.id}" style="margin-bottom:14px;">
+                    ${String(p.id) === String(chosenPlan) ? html`<span class="ui-badge ui-ok" style="margin-bottom:6px;">پلن انتخاب‌شده</span>` : ''}
+                    <b>${p.name}</b>
+                    <div class="pub-price">${Number(p.price).toLocaleString()} <small>تومان</small></div>
+                    <div class="pub-dur">اعتبار ${p.duration_days} روز</div>
+                    <button type="button" class="ui-btn ui-block" data-plan="${p.id}">خرید این پلن</button>
+                </div>`).join('');
+                const chosen = $('plan-' + chosenPlan);
+                if (chosen) chosen.scrollIntoView({ block: 'center' });
+            } catch (err) {
+                list.innerHTML = UI.stateError(UI.errorText(err));
+            }
+        }
+
+        $('plansList').addEventListener('click', async e => {
+            const b = e.target.closest('[data-plan]');
+            if (!b || buying) return;
+            buying = true;
+            document.querySelectorAll('[data-plan]').forEach(x => { x.disabled = true; });
+            try {
+                const result = await api.post('/subscription-payments/initiate', { plan_id: Number(b.dataset.plan) });
+                try { sessionStorage.removeItem('pending_plan'); } catch (e2) { /* ignore */ }
+                window.location.href = result.pay_url;
+            } catch (err) {
+                UI.toast(UI.errorText(err), 'err');
+                buying = false;
+                document.querySelectorAll('[data-plan]').forEach(x => { x.disabled = false; });
+            }
+        });
+
+        loadStatus();
+        loadPlans();
+    </script>
+</body>
+</html>

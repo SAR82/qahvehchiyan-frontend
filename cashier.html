@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>صندوق - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1C1410">
+    <style>
+        /* فقط مخصوص صفحه‌ی صندوق */
+        [hidden] { display: none !important; }
+        .cs-pos { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+        .cs-side { position: sticky; top: 76px; }
+        .cs-side h2 { font-size: 15px; font-weight: 800; color: var(--ui-head); margin: 0 0 8px; }
+        .cs-side select, .cs-side input[type=text] { margin-bottom: 12px; }
+        .cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+        .cs-p { position: relative; text-align: start; width: auto; margin: 0; min-height: 84px; padding: 10px 12px; background: var(--ui-card); color: var(--ui-tx); border: 1px solid var(--ui-line); border-radius: 10px; font-weight: 500; display: flex; flex-direction: column; justify-content: space-between; }
+        .cs-p:hover { border-color: var(--ui-brass); background: var(--ui-dim); }
+        .cs-p b { color: var(--ui-head); }
+        .cs-p small { color: var(--ui-brass-d); font-variant-numeric: tabular-nums; }
+        .cs-p .cs-q { position: absolute; top: 8px; inset-inline-end: 8px; background: var(--ui-head); color: var(--ui-bg); border-radius: 99px; min-width: 22px; text-align: center; font-size: 12px; font-weight: 700; }
+        .cs-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+        .cs-chip { width: auto; margin: 0; min-height: 30px; padding: 0 12px; border-radius: 99px; background: var(--ui-card); color: var(--ui-tx); border: 1px solid var(--ui-line); font-size: 13px; font-weight: 500; }
+        .cs-chip:hover { background: var(--ui-dim); }
+        .cs-qt button:hover { background: var(--ui-line); }
+        .cs-chip.ui-on, .cs-chip.ui-on:hover { background: var(--ui-head); color: var(--ui-bg); }
+        .cs-line { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--ui-line); }
+        .cs-line .cs-n { flex: 1; font-weight: 600; color: var(--ui-head); }
+        .cs-qt { display: flex; align-items: center; gap: 4px; }
+        .cs-qt button { width: 28px; min-height: 28px; margin: 0; padding: 0; background: var(--ui-dim); color: var(--ui-head); border-radius: 6px; }
+        .cs-qt span { min-width: 20px; text-align: center; font-weight: 700; }
+        .cs-sum { display: flex; justify-content: space-between; padding: 10px 0; font-weight: 800; color: var(--ui-head); }
+        .cs-hint { font-size: 12px; color: var(--ui-brass-d); }
+        .cs-banner { background: var(--ui-warn-bg); border: 1px solid #E8C98A; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+        .cs-pm { display: flex; gap: 8px; margin-bottom: 4px; }
+        .cs-pm label { flex: 1; cursor: pointer; }
+        .cs-pm input { position: absolute; opacity: 0; width: 0; min-height: 0; margin: 0; }
+        .cs-pm span { display: block; text-align: center; padding: 10px; border: 1px solid var(--ui-line); border-radius: 8px; font-weight: 600; background: var(--ui-card); }
+        .cs-pm input:checked + span { background: var(--ui-head); color: var(--ui-bg); border-color: var(--ui-head); }
+        .cs-pm input:focus-visible + span { outline: 2px solid var(--ui-brass); outline-offset: 2px; }
+        .cs-full { width: 100%; }
+        .cs-settle { border: 1px solid var(--ui-brass); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+        @media (max-width: 1000px) { .cs-pos { grid-template-columns: 1fr; } .cs-side { position: static; } }
+    </style>
+</head>
+<body>
+    <div id="pageContent">
+        <div class="ui-tabs" role="tablist">
+            <button type="button" class="ui-tab ui-on" data-act="tab" data-tab="cashier">صندوق</button>
+            <button type="button" class="ui-tab" data-act="tab" data-tab="orders">سفارش‌های امروز</button>
+        </div>
+
+        <div id="tab-cashier">
+            <div class="cs-pos">
+                <section class="ui-card">
+                    <input type="text" id="productSearch" placeholder="جستجوی محصول…  ( / )" autocomplete="off">
+                    <div id="catChips" class="cs-chips"></div>
+                    <div id="productList" class="cs-grid"></div>
+                </section>
+
+                <aside class="ui-card cs-side">
+                    <div id="editBanner"></div>
+                    <div id="paymentSection" class="cs-settle" hidden></div>
+
+                    <h2>نوع سفارش</h2>
+                    <select id="orderTypeSelect"><option value="">در حال بارگذاری...</option></select>
+                    <div id="tableSelectWrapper" hidden>
+                        <select id="tableSelect"></select>
+                    </div>
+
+                    <h2>سبد سفارش</h2>
+                    <div id="cartList"></div>
+                    <select id="discountCodeInput"><option value="">بدون تخفیف</option></select>
+                    <div class="cs-sum"><span>جمع اقلام</span><span><span id="cartTotal">0</span> تومان</span></div>
+                    <div class="cs-hint" style="margin-bottom:12px;">قبل از تخفیف و مالیات؛ مبلغ نهایی را سرور حساب می‌کند.</div>
+
+                    <div id="methodBox">
+                        <h2>روش پرداخت</h2>
+                        <div class="cs-pm" role="radiogroup">
+                            <label><input type="radio" name="pm" value="cash" checked><span>نقدی</span></label>
+                            <label><input type="radio" name="pm" value="manual_card_reader"><span>کارت‌خوان</span></label>
+                        </div>
+                    </div>
+                    <button type="button" id="submitOrderBtn" class="ui-btn cs-full" style="margin-top:12px;" data-act="checkout" data-need="order.create" disabled>پرداخت و صدور فاکتور</button>
+                </aside>
+            </div>
+        </div>
+
+        <div id="tab-orders" hidden>
+            <div class="ui-card">
+                <div id="orderFilters" class="cs-chips"></div>
+                <div id="todayOrdersList" class="ui-table-wrap"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ui.js"></script>
+    <script>
+        requireAuth();
+        const { html, raw } = UI;
+        const $ = id => document.getElementById(id);
+        const fmt = n => Number(n || 0).toLocaleString();
+
+        UI.mountShell({ content: '#pageContent', title: 'صندوق', crumbs: ['پیشخوان', 'صندوق'] });
+        loadCurrentUser().then(u => { if (u) UI.refreshShell(u); });
+
+        let products = [], productMap = {}, extraProducts = {}, categories = [];
+        let cart = {}, orderTypes = [], tables = [];
+        let activeCat = '', orderFilter = 'all', ordersById = {}, todayOrders = [];
+        let editingOrderId = null, busy = false, extraTableOpt = null;
+
+        const STATUS_LABELS = {
+            pending: 'در انتظار پرداخت',
+            paid: 'پرداخت‌شده',
+            cancelled_before_payment: 'لغوشده',
+            cancelled_after_payment: 'لغوشده (بعد از پرداخت)',
+        };
+        const isCancelled = s => s === 'cancelled_before_payment' || s === 'cancelled_after_payment';
+        const getProduct = id => productMap[id] || extraProducts[id];
+        const getMethod = () => (document.querySelector('input[name=pm]:checked') || {}).value || 'cash';
+
+        // «امروز» بر اساس تاریخ محلی (نه UTC)
+        function localDate() {
+            const d = new Date(), p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        }
+
+        function setBusy(v) {
+            busy = v;
+            $('submitOrderBtn').disabled = v || Object.keys(cart).length === 0;
+            document.querySelectorAll('[data-lock]').forEach(b => { b.disabled = v; });
+        }
+
+        /* ---------- بارگذاری ---------- */
+        async function loadProducts() {
+            $('productList').innerHTML = UI.stateLoading();
+            try {
+                products = await api.get('/products?is_active=true');
+                productMap = {};
+                products.forEach(p => { productMap[p.id] = p; });
+                if (products.some(p => p.category_id)) {
+                    try { categories = await api.get('/product-categories'); } catch (e) { categories = []; }
+                }
+                renderCategories();
+                renderProducts();
+            } catch (err) {
+                $('productList').innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        async function loadOrderMeta() {
+            try {
+                orderTypes = await api.get('/order-types');
+                tables = await api.get('/tables');
+                $('orderTypeSelect').innerHTML = orderTypes.map(t => html`<option value="${t.id}">${t.label}</option>`).join('');
+                $('tableSelect').innerHTML = tables.filter(t => t.is_active !== false).map(t => html`<option value="${t.id}">${t.label}</option>`).join('');
+                onOrderTypeChange();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        async function loadDiscountCodes() {
+            try {
+                const codes = await api.get('/discount-codes');
+                $('discountCodeInput').innerHTML = '<option value="">بدون تخفیف</option>' +
+                    codes.filter(c => c.is_active).map(c => html`<option value="${c.code}">${c.code} (${Number(c.percentage)}٪)</option>`).join('');
+            } catch (err) { UI.apiError(err); }
+        }
+
+        function onOrderTypeChange() {
+            const t = orderTypes.find(x => x.id == $('orderTypeSelect').value);
+            $('tableSelectWrapper').hidden = !(t && t.key === 'dine_in');
+        }
+
+        /* ---------- محصولات و سبد ---------- */
+        function renderCategories() {
+            const box = $('catChips');
+            if (categories.length === 0) { box.innerHTML = ''; return; }
+            const used = categories.filter(c => products.some(p => p.category_id === c.id));
+            box.innerHTML = [{ id: '', name: 'همه' }, ...used].map(c =>
+                html`<button type="button" class="cs-chip${String(c.id) === String(activeCat) ? ' ui-on' : ''}" data-act="cat" data-id="${c.id}">${c.name}</button>`).join('');
+        }
+
+        function renderProducts() {
+            const q = $('productSearch').value.trim();
+            const list = products.filter(p => (!activeCat || String(p.category_id) === String(activeCat)) && p.name.includes(q));
+            if (products.length === 0) { $('productList').innerHTML = UI.stateEmpty('محصولی ثبت نشده است', 'محصولات را از بخش مدیریت اضافه کنید.'); return; }
+            $('productList').innerHTML = list.length === 0
+                ? '<p class="cs-hint">محصولی با این جستجو پیدا نشد.</p>'
+                : list.map(p => html`<button type="button" class="cs-p" data-act="add" data-id="${p.id}"><b>${p.name}</b><small>${fmt(p.price)} تومان</small>${cart[p.id] ? raw(`<span class="cs-q">${cart[p.id]}</span>`) : ''}</button>`).join('');
+        }
+
+        function renderCart() {
+            const entries = Object.entries(cart);
+            if (entries.length === 0) {
+                $('cartList').innerHTML = '<p class="cs-hint" style="padding:8px 0;">سبد خالی است. محصولی را از لیست انتخاب کنید.</p>';
+                $('cartTotal').textContent = '0';
+            } else {
+                let total = 0;
+                $('cartList').innerHTML = entries.map(([id, qty]) => {
+                    const p = getProduct(id) || { name: 'محصول نامشخص', price: 0 };
+                    const line = Number(p.price) * qty;
+                    total += line;
+                    return html`<div class="cs-line"><span class="cs-n">${p.name}</span>
+                        <span class="cs-qt"><button type="button" data-act="dec" data-id="${id}" aria-label="کم کردن">−</button><span>${qty}</span><button type="button" data-act="inc" data-id="${id}" aria-label="زیاد کردن">+</button></span>
+                        <span class="ui-num">${fmt(line)}</span></div>`;
+                }).join('');
+                $('cartTotal').textContent = fmt(total);
+            }
+            $('submitOrderBtn').disabled = busy || entries.length === 0 || !UI.can('order.create');
+            renderProducts();
+        }
+
+        function changeQty(id, d) {
+            cart[id] = (cart[id] || 0) + d;
+            if (cart[id] < 1) delete cart[id];
+            renderCart();
+        }
+
+        function buildPayload() {
+            const orderTypeId = $('orderTypeSelect').value;
+            if (!orderTypeId) { UI.toast('لطفاً نوع سفارش را انتخاب کنید.', 'err'); return null; }
+            const t = orderTypes.find(x => x.id == orderTypeId);
+            let tableId = null;
+            if (t && t.key === 'dine_in') {
+                tableId = $('tableSelect').value;
+                if (!tableId) { UI.toast('برای سفارش سالن باید میز انتخاب شود.', 'err'); return null; }
+            }
+            return {
+                order_type_id: Number(orderTypeId),
+                table_id: tableId ? Number(tableId) : null,
+                discount_code: $('discountCodeInput').value.trim() || null,
+                items: Object.entries(cart).map(([id, qty]) => ({ product_id: Number(id), quantity: qty })),
+            };
+        }
+
+        function resetForm() {
+            editingOrderId = null;
+            if (extraTableOpt) { extraTableOpt.remove(); extraTableOpt = null; }
+            cart = {};
+            $('discountCodeInput').value = '';
+            $('editBanner').innerHTML = '';
+            $('methodBox').hidden = false;
+            $('submitOrderBtn').textContent = 'پرداخت و صدور فاکتور';
+            renderCart();
+        }
+
+        /* ---------- ثبت سفارش + پرداخت + فاکتور (یک مرحله) ---------- */
+        async function checkout() {
+            if (busy) return;
+            const payload = buildPayload();
+            if (!payload) return;
+            if (editingOrderId) return saveEdit(payload);
+
+            const win = window.open('', '_blank'); // قبل از await تا popup-blocker مانع نشود
+            setBusy(true);
+            let order;
+            try {
+                order = await api.post('/orders', { channel: 'cashier', ...payload });
+            } catch (err) {
+                if (win) win.close();
+                setBusy(false);
+                return UI.apiError(err);
+            }
+            const num = order.order_number ?? order.id;
+            resetForm();
+            try {
+                await api.post(`/orders/${order.id}/payments`, { method: getMethod(), amount: order.total_amount });
+            } catch (err) {
+                if (win) win.close();
+                setBusy(false);
+                UI.toast(`سفارش #${num} ثبت شد ولی پرداخت ثبت نشد. از تب «سفارش‌های امروز» پرداخت کنید.`, 'err');
+                UI.apiError(err);
+                loadTodayOrders();
+                return;
+            }
+            UI.toast(`پرداخت سفارش #${num} ثبت شد.`, 'ok');
+            await issueInvoice(order.id, win);
+            setBusy(false);
+            loadTodayOrders();
+        }
+
+        async function issueInvoice(orderId, win) {
+            try {
+                const invoice = await api.post(`/orders/${orderId}/invoice`, {});
+                const res = await fetch(`${API_BASE_URL}/invoices/${invoice.id}`, {
+                    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+                });
+                if (!res.ok) throw new Error('دریافت فایل فاکتور با خطا مواجه شد.');
+                const url = URL.createObjectURL(await res.blob());
+                if (win && !win.closed) {
+                    win.location.href = url;
+                } else {
+                    const a = document.createElement('a');
+                    a.href = url; a.download = `invoice-${orderId}.pdf`;
+                    document.body.appendChild(a); a.click(); a.remove();
+                }
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+            } catch (err) {
+                if (win && !win.closed) win.close();
+                UI.apiError(err);
+            }
+        }
+
+        /* ---------- پنل تسویه (مانده‌ی پرداخت / برگشت وجه) ---------- */
+        function showSettle(kind, orderId, number, amount) {
+            const box = $('paymentSection');
+            const isPay = kind === 'pay';
+            box.hidden = false;
+            box.innerHTML = html`
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <h2 style="margin:0;">${isPay ? 'پرداخت سفارش' : 'برگشت وجه سفارش'} #${number}</h2>
+                    <button type="button" class="ui-btn ui-outline ui-sm" data-act="close-settle">بستن</button>
+                </div>
+                <p style="margin-bottom:10px;">${isPay ? 'مبلغ قابل پرداخت' : 'مبلغ قابل برگشت به مشتری'}: <strong>${fmt(amount)} تومان</strong></p>
+                <div class="cs-pm" style="margin-bottom:10px;">
+                    <label><input type="radio" name="pm2" value="cash" checked><span>نقدی</span></label>
+                    <label><input type="radio" name="pm2" value="manual_card_reader"><span>کارت‌خوان</span></label>
+                </div>
+                <button type="button" class="ui-btn cs-full" data-lock data-act="${isPay ? 'settle-pay' : 'settle-refund'}" data-id="${orderId}" data-amount="${amount}">${isPay ? 'پرداخت و صدور فاکتور' : 'ثبت برگشت وجه'}</button>`.toString();
+            box.scrollIntoView({ block: 'nearest' });
+        }
+        const closeSettle = () => { $('paymentSection').hidden = true; $('paymentSection').innerHTML = ''; };
+        const getSettleMethod = () => (document.querySelector('input[name=pm2]:checked') || {}).value || 'cash';
+
+        async function settlePay(orderId, amount) {
+            if (busy) return;
+            const win = window.open('', '_blank');
+            setBusy(true);
+            try {
+                await api.post(`/orders/${orderId}/payments`, { method: getSettleMethod(), amount });
+            } catch (err) {
+                if (win) win.close();
+                setBusy(false);
+                return UI.apiError(err);
+            }
+            closeSettle();
+            UI.toast('پرداخت با موفقیت ثبت شد.', 'ok');
+            await issueInvoice(orderId, win);
+            setBusy(false);
+            loadTodayOrders();
+        }
+
+        async function settleRefund(orderId) {
+            if (busy) return;
+            setBusy(true);
+            try {
+                await api.post(`/orders/${orderId}/refund`, { method: getSettleMethod() });
+                closeSettle();
+                UI.toast('برگشت وجه ثبت شد.', 'ok');
+                loadTodayOrders();
+            } catch (err) { UI.apiError(err); }
+            setBusy(false);
+        }
+
+        /* ---------- ویرایش سفارش ---------- */
+        function startEditOrder(id) {
+            const order = ordersById[id];
+            if (!order) return;
+            editingOrderId = order.id;
+            closeSettle();
+            cart = {};
+            order.items.forEach(item => {
+                cart[item.product_id] = item.quantity;
+                if (!productMap[item.product_id]) { // محصول بعداً غیرفعال/حذف شده
+                    extraProducts[item.product_id] = { id: item.product_id, name: (item.product && item.product.name) || 'محصول غیرفعال', price: item.unit_price };
+                }
+            });
+            switchTab('cashier');
+            $('orderTypeSelect').value = order.order_type_id;
+            onOrderTypeChange();
+            if (order.table_id) {
+                // میز سفارش ممکن است بعداً غیرفعال شده باشد؛ برای حفظ آن، موقتاً به لیست اضافه می‌شود
+                if (![...$('tableSelect').options].some(o => o.value == order.table_id)) {
+                    extraTableOpt = new Option(`${(order.table && order.table.label) || order.table_id} (غیرفعال)`, order.table_id);
+                    $('tableSelect').add(extraTableOpt);
+                }
+                $('tableSelect').value = order.table_id;
+            }
+
+            const select = $('discountCodeInput');
+            const code = (order.discount_code && order.discount_code.code) || '';
+            if (code && ![...select.options].some(o => o.value === code)) select.add(new Option(`${code} (غیرفعال)`, code));
+            select.value = code;
+
+            const num = order.order_number ?? order.id;
+            $('editBanner').innerHTML = html`<div class="cs-banner"><span>در حال ویرایش سفارش #${num}</span><button type="button" class="ui-btn ui-outline ui-sm" data-act="cancel-edit">انصراف از ویرایش</button></div>`.toString();
+            $('methodBox').hidden = true;
+            $('submitOrderBtn').textContent = `ذخیره تغییرات سفارش #${num}`;
+            renderCart();
+        }
+
+        async function saveEdit(payload) {
+            setBusy(true);
+            try {
+                const result = await api.put(`/orders/${editingOrderId}`, payload);
+                resetForm();
+                const paid = Number(result.paid_so_far) || 0;
+                const balance = Number(result.balance_due) || 0;
+                const refund = Number(result.refund_due) || 0;
+                const num = result.order.order_number ?? result.order.id;
+                if (balance > 0) {
+                    showSettle('pay', result.order.id, num, balance);
+                    UI.toast(paid > 0 ? `${fmt(paid)} تومان قبلاً پرداخت شده؛ ${fmt(balance)} تومان باید اضافه پرداخت شود.` : `مبلغ قابل پرداخت: ${fmt(balance)} تومان.`, 'ok');
+                } else if (refund > 0) {
+                    showSettle('refund', result.order.id, num, refund);
+                    UI.toast(`مبلغ سفارش کاهش یافت. ${fmt(refund)} تومان باید به مشتری برگردانده شود.`, 'ok');
+                } else {
+                    UI.toast('سفارش با موفقیت ویرایش شد.', 'ok');
+                }
+                loadTodayOrders();
+            } catch (err) { UI.apiError(err); }
+            setBusy(false);
+        }
+
+        /* ---------- سفارش‌های امروز ---------- */
+        async function loadTodayOrders() {
+            const box = $('todayOrdersList');
+            box.innerHTML = UI.stateLoading();
+            try {
+                todayOrders = await api.get(`/orders?channel=cashier&date=${localDate()}`);
+                ordersById = {};
+                todayOrders.forEach(o => { ordersById[o.id] = o; });
+                renderOrders();
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        function renderOrders() {
+            const filters = [['all', 'همه'], ['pending', 'در انتظار پرداخت'], ['paid', 'پرداخت‌شده'], ['cancelled', 'لغوشده']];
+            $('orderFilters').innerHTML = filters.map(([k, l]) =>
+                html`<button type="button" class="cs-chip${k === orderFilter ? ' ui-on' : ''}" data-act="filter" data-id="${k}">${l}</button>`).join('');
+
+            const list = todayOrders.filter(o => orderFilter === 'all' || (orderFilter === 'cancelled' ? isCancelled(o.status) : o.status === orderFilter));
+            const box = $('todayOrdersList');
+            if (list.length === 0) { box.innerHTML = UI.stateEmpty('سفارشی یافت نشد', 'سفارش‌های ثبت‌شده‌ی امروز اینجا نمایش داده می‌شود.'); return; }
+
+            box.innerHTML = html`<table class="ui-table"><thead><tr><th>شماره</th><th>نوع / میز</th><th>مبلغ</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>${list.map(o => {
+                const total = Number(o.total_amount) || 0;
+                const paid = Number(o.paid_total) || 0;
+                const remaining = Math.max(total - paid, 0);
+                const refundable = o.status === 'cancelled_after_payment' ? paid : Math.max(paid - total, 0);
+                const cls = o.status === 'paid' ? 'ui-ok' : isCancelled(o.status) ? 'ui-bad' : 'ui-pending';
+                const num = o.order_number ?? o.id;
+                return html`<tr>
+                    <td class="ui-num">#${num}</td>
+                    <td>${(o.order_type && o.order_type.label) || '-'}${o.table ? ' — ' + o.table.label : ''}</td>
+                    <td class="ui-num">${fmt(total)}</td>
+                    <td><span class="ui-badge ${cls}">${STATUS_LABELS[o.status] || o.status}</span></td>
+                    <td>
+                        ${o.status === 'pending' && remaining > 0 ? html`<button type="button" class="ui-btn ui-sm" data-need="payment.create" data-act="pay-order" data-id="${o.id}" data-amount="${remaining}">پرداخت${paid > 0 ? ' مانده' : ''}</button> ` : ''}
+                        ${!isCancelled(o.status) ? html`<button type="button" class="ui-btn ui-outline ui-sm" data-need="order.read" data-act="edit" data-id="${o.id}">ویرایش</button> ` : ''}
+                        ${o.status === 'paid' ? html`<button type="button" class="ui-btn ui-outline ui-sm" data-need="order.read" data-act="invoice" data-id="${o.id}">فاکتور</button> ` : ''}
+                        ${o.status === 'pending' ? html`<button type="button" class="ui-btn ui-danger ui-sm" data-need="order.cancel" data-act="cancel-order" data-id="${o.id}">لغو</button> ` : ''}
+                        ${refundable > 0 ? html`<button type="button" class="ui-btn ui-danger ui-sm" data-need="payment.create" data-act="refund" data-id="${o.id}" data-amount="${refundable}">برگشت وجه ${fmt(refundable)}</button>` : ''}
+                    </td></tr>`;
+            })}</tbody></table>`.toString();
+            UI.applyPermissions(box);
+        }
+
+        async function cancelOrder(id) {
+            const ok = await UI.confirm({ title: 'لغو سفارش', message: 'این سفارش لغو شود؟', confirmText: 'بله، لغو شود', danger: true });
+            if (!ok) return;
+            try { await api.post(`/orders/${id}/cancel`); UI.toast('سفارش لغو شد.', 'ok'); loadTodayOrders(); }
+            catch (err) { UI.apiError(err); }
+        }
+
+        function switchTab(tab) {
+            $('tab-cashier').hidden = tab !== 'cashier';
+            $('tab-orders').hidden = tab !== 'orders';
+            document.querySelectorAll('[data-act=tab]').forEach(b => b.classList.toggle('ui-on', b.dataset.tab === tab));
+            if (tab === 'orders') loadTodayOrders();
+        }
+
+        /* ---------- رویدادها ---------- */
+        document.addEventListener('click', e => {
+            const t = e.target.closest('[data-act]');
+            if (!t || t.disabled) return;
+            const id = t.dataset.id, amount = Number(t.dataset.amount);
+            const num = () => { const o = ordersById[id]; return o ? (o.order_number ?? o.id) : id; };
+            switch (t.dataset.act) {
+                case 'tab': return switchTab(t.dataset.tab);
+                case 'add': return changeQty(id, 1);
+                case 'inc': return changeQty(id, 1);
+                case 'dec': return changeQty(id, -1);
+                case 'cat': activeCat = id; renderCategories(); return renderProducts();
+                case 'checkout': return checkout();
+                case 'cancel-edit': return resetForm();
+                case 'close-settle': return closeSettle();
+                case 'settle-pay': return settlePay(Number(id), amount);
+                case 'settle-refund': return settleRefund(Number(id));
+                case 'filter': orderFilter = id; return renderOrders();
+                case 'edit': return startEditOrder(Number(id));
+                case 'cancel-order': return cancelOrder(Number(id));
+                case 'pay-order': switchTab('cashier'); return showSettle('pay', Number(id), num(), amount);
+                case 'refund': switchTab('cashier'); return showSettle('refund', Number(id), num(), amount);
+                case 'invoice': return issueInvoice(Number(id), window.open('', '_blank'));
+            }
+        });
+        $('orderTypeSelect').addEventListener('change', onOrderTypeChange);
+        $('productSearch').addEventListener('input', renderProducts);
+        document.addEventListener('keydown', e => {
+            if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('productSearch').focus(); }
+        });
+
+        /* ---------- شروع ---------- */
+        if (!UI.can('order.read') && !UI.can('order.create')) {
+            $('pageContent').innerHTML = UI.stateEmpty('دسترسی به صندوق ندارید', 'نقش شما اجازه‌ی کار با صندوق را ندارد. از مالک یا مدیر کافه بخواهید دسترسی را بررسی کند.');
+        } else {
+            UI.applyPermissions(document);
+            renderCart();
+            loadProducts();
+            loadOrderMeta();
+            loadDiscountCodes();
+        }
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>

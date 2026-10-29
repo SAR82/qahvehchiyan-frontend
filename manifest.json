@@ -1,0 +1,21 @@
+{
+    "name": "قهوه‌چیان - سامانه مدیریت کافه",
+    "short_name": "قهوه‌چیان",
+    "id": "/qahvehchiyan-frontend/index.html",
+    "description": "سامانه مدیریت صندوق، انبار و فروش کافه",
+    "start_url": "/qahvehchiyan-frontend/index.html",
+    "display": "standalone",
+    "background_color": "#FAF7F2",
+    "theme_color": "#1C1410",
+    "orientation": "portrait",
+    "dir": "rtl",
+    "lang": "fa",
+    "icons": [
+        {
+            "src": "icons/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قهوه‌چیان — سامانه مدیریت کافه</title>
+    <meta name="description" content="صندوق، انبار، فاکتور و گزارش فروش کافه در یک سامانه فارسی.">
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/home.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1C1410">
+    <script>document.documentElement.classList.add('hm-js');</script>
+</head>
+<body class="pub">
+    <header class="pub-top" id="top">
+        <div class="pub-top-in">
+            <a class="pub-brand" href="home.html"><i>Q</i>قهوه‌چیان</a>
+            <nav class="pub-nav">
+                <a class="pub-link pub-hide" href="#features">خدمات</a>
+                <a class="pub-link pub-hide" href="#plans">پلن‌ها</a>
+                <a class="pub-link pub-hide" href="#contact">تماس با ما</a>
+                <span id="navAuth"></span>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ===================== HERO ===================== -->
+    <section class="hm-hero" id="hero">
+        <div class="hm-hero-in">
+            <div>
+                <span class="pub-pill hm-pill hm-up" style="--i:0">سامانه‌ی مدیریت کافه، ساخته‌شده برای کافه‌های ایرانی</span>
+                <h1 class="hm-up" style="--i:1">دخل و خرج کافه‌ات را<br><span class="hm-hl">به ما بسپار.</span></h1>
+                <p class="hm-lead hm-up" style="--i:2">صندوق، انبار، فاکتور و گزارش فروش — همه در یک سامانه، فارسی و با تاریخ شمسی.</p>
+                <div class="pub-cta hm-up" style="--i:3" id="heroCta"></div>
+                <div class="hm-trust hm-up" style="--i:4">ورود با کد پیامکی، بدون نیاز به رمز عبور</div>
+            </div>
+
+            <div class="hm-stage hm-up" style="--i:2" id="stage" aria-hidden="true">
+                <div class="hm-glow"></div>
+
+                <!-- دانه‌های قهوه (پارالاکس با ماوس) -->
+                <span class="hm-bean" data-depth="1.4" style="--x:6%;--y:12%;--s:1.1"><i style="--r:-25deg;--dl:0s"></i></span>
+                <span class="hm-bean" data-depth="0.8" style="--x:84%;--y:8%;--s:.8"><i style="--r:30deg;--dl:-2s"></i></span>
+                <span class="hm-bean" data-depth="1.8" style="--x:90%;--y:46%;--s:1.2"><i style="--r:10deg;--dl:-4s"></i></span>
+                <span class="hm-bean" data-depth="1.1" style="--x:2%;--y:58%;--s:.9"><i style="--r:-50deg;--dl:-1s"></i></span>
+                <span class="hm-bean" data-depth="1.6" style="--x:70%;--y:86%;--s:1"><i style="--r:45deg;--dl:-3s"></i></span>
+                <span class="hm-bean" data-depth="0.7" style="--x:22%;--y:88%;--s:.7"><i style="--r:-10deg;--dl:-5s"></i></span>
+
+                <!-- فنجان -->
+                <svg class="hm-cup" viewBox="0 -30 320 330" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="hmCupG" x1="0" x2="1"><stop offset="0" stop-color="#FAF7F2"/><stop offset="1" stop-color="#DCCFB8"/></linearGradient>
+                        <linearGradient id="hmCofG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7A4E2F"/><stop offset="1" stop-color="#3A2314"/></linearGradient>
+                        <filter id="hmBlur"><feGaussianBlur stdDeviation="3"/></filter>
+                    </defs>
+                    <ellipse cx="150" cy="258" rx="132" ry="26" fill="#2A211B" stroke="#B08856" stroke-opacity=".5"/>
+                    <ellipse cx="150" cy="250" rx="102" ry="18" fill="#3D2E22"/>
+                    <path d="M236 142 C288 130 296 208 226 214" fill="none" stroke="#DCCFB8" stroke-width="15" stroke-linecap="round"/>
+                    <path d="M62 118 H238 C238 202 215 254 150 254 C85 254 62 202 62 118 Z" fill="url(#hmCupG)"/>
+                    <path d="M80 140 C84 190 100 228 126 244" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="6" stroke-linecap="round"/>
+                    <ellipse cx="150" cy="118" rx="88" ry="22" fill="#EFE6D4"/>
+                    <ellipse cx="150" cy="119" rx="80" ry="18" fill="url(#hmCofG)"/>
+                    <ellipse class="hm-art" cx="150" cy="119" rx="52" ry="12" fill="#E9D5B5" fill-opacity=".85"/>
+                    <ellipse class="hm-art b" cx="150" cy="119" rx="34" ry="8" fill="#7A4E2F"/>
+                    <ellipse class="hm-art c" cx="150" cy="119" rx="18" ry="4.5" fill="#E9D5B5"/>
+                    <g class="hm-steam">
+                        <path d="M122 96 C106 72 138 56 122 30 C112 12 130 2 124 -14"/>
+                        <path d="M152 92 C136 66 168 50 152 24 C142 6 160 -4 154 -20"/>
+                        <path d="M182 96 C166 72 198 56 182 30 C172 12 190 2 184 -14"/>
+                    </g>
+                </svg>
+
+                <!-- فاکتور نمونه -->
+                <div class="hm-receipt">
+                    <div class="hm-rc-h"><b>فاکتور نمونه</b><span>میز ۳</span></div>
+                    <ul>
+                        <li style="--k:0"><span>اسپرسو</span><b>۸۵٬۰۰۰</b></li>
+                        <li style="--k:1"><span>لاته</span><b>۱۲۰٬۰۰۰</b></li>
+                        <li style="--k:2"><span>کیک شکلاتی</span><b>۱۴۵٬۰۰۰</b></li>
+                    </ul>
+                    <div class="hm-rc-t"><span>جمع</span><b>۳۵۰٬۰۰۰ تومان</b></div>
+                    <span class="hm-paid">✓ پرداخت شد</span>
+                </div>
+
+                <div class="hm-chip"><i></i>هشدار: موجودی دانه‌ی قهوه کم است</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- نوار متحرک -->
+    <div class="hm-marquee" aria-hidden="true">
+        <div class="hm-track">
+            <span>صندوق و فاکتور</span><span>انبار و رسپی</span><span>گزارش فروش</span><span>حسابداری ساده</span><span>تاریخ شمسی</span><span>منوی دیجیتال</span><span>نقش‌ها و دسترسی‌ها</span>
+            <span>صندوق و فاکتور</span><span>انبار و رسپی</span><span>گزارش فروش</span><span>حسابداری ساده</span><span>تاریخ شمسی</span><span>منوی دیجیتال</span><span>نقش‌ها و دسترسی‌ها</span>
+        </div>
+    </div>
+
+    <div class="pub-wrap">
+        <!-- ===================== خدمات ===================== -->
+        <div class="hm-sec hm-rv">
+            <h2 class="pub-h2" id="features">خدمات و امکانات</h2>
+            <div class="pub-sub2">آنچه سامانه برای کافه‌ی شما انجام می‌دهد</div>
+        </div>
+        <section class="hm-bento">
+            <div class="hm-card hm-wide hm-rv" style="--d:0">
+                <div class="hm-ico"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></div>
+                <h3>صندوق و فاکتور</h3>
+                <p>ثبت سفارش سالن و بیرون‌بر، انتخاب میز، اعمال کد تخفیف، پرداخت نقدی یا با کارت‌خوان و صدور فاکتور PDF.</p>
+            </div>
+            <div class="hm-card hm-rv" style="--d:1">
+                <div class="hm-ico"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v9l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v9"/></svg></div>
+                <h3>انبار و رسپی</h3>
+                <p>ثبت موجودی مواد اولیه، تراکنش خرید و ضایعات، تعریف رسپی هر محصول و هشدار کم‌موجودی.</p>
+            </div>
+            <div class="hm-card hm-rv" style="--d:2">
+                <div class="hm-ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M2 20h20"/></svg></div>
+                <h3>گزارش فروش</h3>
+                <p>فروش و میانگین سفارش در بازه‌ی دلخواه شمسی، پرفروش‌ترین محصولات و تفکیک پرداخت‌ها بر اساس روش.</p>
+            </div>
+            <div class="hm-card hm-wide hm-rv" style="--d:3">
+                <div class="hm-ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg></div>
+                <h3>حسابداری ساده</h3>
+                <p>ثبت هزینه و درآمد، گزارش سود و زیان و تراکنش‌های مالی با تاریخ شمسی.</p>
+            </div>
+            <div class="hm-card hm-rv" style="--d:4">
+                <div class="hm-ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14c2.6.2 4.2 2 4.8 5"/></svg></div>
+                <h3>کارمندان و دسترسی‌ها</h3>
+                <p>تعریف مدیر، صندوق‌دار و انباردار؛ هر نقش فقط به بخش‌های مربوط به خودش دسترسی دارد.</p>
+            </div>
+            <div class="hm-card hm-wide hm-rv" style="--d:5">
+                <div class="hm-ico"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+                <h3>منوی دیجیتال</h3>
+                <p>صفحه‌ی منوی عمومی کافه با دسته‌بندی و قیمت‌ها برای نمایش به مشتری.</p>
+            </div>
+        </section>
+
+        <!-- ===================== مراحل ===================== -->
+        <div class="hm-rv">
+            <h2 class="pub-h2">چطور شروع کنم؟</h2>
+            <div class="pub-sub2">در چهار قدم</div>
+        </div>
+        <section class="hm-steps hm-rv" id="steps">
+            <div class="hm-step"><em>۱</em><b>ثبت‌نام</b>فرم ثبت‌نام کافه را کامل کنید.</div>
+            <div class="hm-step"><em>۲</em><b>تأیید مدیریت</b>پس از بررسی، کافه‌ی شما تأیید می‌شود.</div>
+            <div class="hm-step"><em>۳</em><b>خرید اشتراک</b>یکی از پلن‌ها را انتخاب و پرداخت کنید.</div>
+            <div class="hm-step"><em>۴</em><b>شروع کار</b>محصولات و میزها را تعریف کنید و کارمندان را اضافه کنید.</div>
+        </section>
+
+        <!-- ===================== پلن‌ها ===================== -->
+        <div class="hm-rv">
+            <h2 class="pub-h2" id="plans">پلن‌های اشتراک</h2>
+            <div class="pub-sub2">هر پلن شامل تمام امکانات سامانه است؛ مدت اعتبار روی هر پلن نوشته شده.</div>
+        </div>
+        <div class="pub-plans" id="plansGrid"><p>در حال بارگذاری...</p></div>
+
+        <!-- ===================== نیکوکاری ===================== -->
+        <div class="hm-rv">
+            <h2 class="pub-h2" id="charity">نیکوکاری</h2>
+            <div class="pub-sub2">با کمک یا سرمایه‌گذاری، به رشد این پروژه کمک کنید.</div>
+        </div>
+        <div class="pub-two hm-rv">
+            <div class="pub-box"><strong>کمک به کسب‌وکار</strong><button type="button" class="ui-btn ui-block">کمک می‌کنم</button></div>
+            <div class="pub-box"><strong>سرمایه‌گذاری در قرض‌الحسنه</strong><button type="button" class="ui-btn ui-block">سرمایه‌گذاری می‌کنم</button></div>
+        </div>
+
+        <!-- ===================== ثبت‌نام ===================== -->
+        <section class="pub-reg hm-rv" id="register">
+            <div>
+                <h2 class="pub-h2">ثبت‌نام کافه جدید</h2>
+                <div class="pub-sub2">کافه‌ات را بساز، بعد از تایید مدیریت، آماده فروش است.</div>
+                <div id="planHint" class="pub-hint" hidden></div>
+            </div>
+            <div id="regBox"></div>
+        </section>
+
+        <!-- ===================== سؤالات متداول ===================== -->
+        <div class="hm-rv">
+            <h2 class="pub-h2">سؤالات متداول</h2>
+            <div class="pub-sub2" style="margin-bottom:14px;">پاسخ چند پرسش رایج</div>
+        </div>
+        <section class="pub-faq hm-rv">
+            <details><summary>قهوه‌چیان چیست؟</summary><p>سامانه‌ی تحت وب مدیریت کافه به زبان فارسی و با تاریخ شمسی که صندوق، انبار، فاکتور، گزارش‌ها و حسابداری ساده را در یک‌جا جمع می‌کند.</p></details>
+            <details><summary>پیامک برای چه استفاده می‌شود؟</summary><p>پیامک فقط برای ارسال کد یک‌بارمصرف ورود و تأیید هویت مالک کافه استفاده می‌شود.</p></details>
+            <details><summary>اشتراک را چطور بخرم؟</summary><p>پس از ثبت‌نام و تأیید کافه، از صفحه‌ی اشتراک یک پلن را انتخاب کنید و از طریق درگاه پرداخت، پرداخت را انجام دهید.</p></details>
+            <details><summary>برای پشتیبانی چه کنم؟</summary><p>از بخش «تماس با ما» همین صفحه با ما در ارتباط باشید.</p></details>
+        </section>
+
+        <!-- ===================== تماس ===================== -->
+        <div class="hm-rv">
+            <h2 class="pub-h2" id="contact">درباره‌ی ما و تماس با ما</h2>
+            <p class="pub-about">قهوه‌چیان سامانه‌ی مدیریت کافه‌های ایرانی است. برای پرسش، پشتیبانی یا همکاری با ما در تماس باشید.</p>
+        </div>
+        <section class="pub-contact hm-rv">
+            <div><small>تلفن</small><a href="tel:+989131654274" dir="ltr">09131654274</a></div>
+            <div><small>ایمیل</small><a href="mailto:qahvehchiyan@gmail.com" dir="ltr">qahvehchyan1@gmail.com</a></div>
+            <div class="wide"><small>نشانی</small><span>اصفهان میدان احمداباد به سمت بزرگمهر بن بست اول ساختمان حسن پور کافی شاپ قهوه چیان</span></div>
+        </section>
+
+        <div class="hm-rv">
+            <h2 class="pub-h2">دسترسی سریع</h2>
+        </div>
+        <div class="pub-two hm-rv" style="margin-top:14px;">
+            <a href="index.html" class="pub-box"><strong>ورود کارکنان کافه</strong><span class="pub-hint">مالک، مدیر، صندوق‌دار و انباردار</span></a>
+            <a href="admin/login.html" class="pub-box"><strong>ورود مدیریت مرکزی</strong><span class="pub-hint">مخصوص تیم قهوه‌چیان</span></a>
+        </div>
+
+        <footer class="pub-footer">
+            <div>© قهوه‌چیان — سامانه مدیریت کافه</div>
+            <div class="hm-enamad">
+                <a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=8309904&Code=G37ybNAp4arPtXUDsV5u3lh2zD4EmoNR'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=8309904&Code=G37ybNAp4arPtXUDsV5u3lh2zD4EmoNR' alt='' style='cursor:pointer' code='G37ybNAp4arPtXUDsV5u3lh2zD4EmoNR'></a>
+            </div>
+            <div class="links">
+                <a href="#features">خدمات</a><a href="#plans">پلن‌ها</a><a href="#contact">تماس با ما</a>
+                <span dir="ltr">09131654274</span><span dir="ltr">qahvehchyan1@gmail.com</span>
+            </div>
+        </footer>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ui.js"></script>
+    <script>
+        const { html } = UI;
+        const $ = id => document.getElementById(id);
+        const loggedIn = isLoggedIn();
+        const panelUrl = UI.homeFor((getUser() || {}).role);
+        let plans = [];
+
+        const store = {
+            get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+            set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* ignore */ } },
+        };
+        const goRegister = () => $('register').scrollIntoView({ behavior: 'smooth' });
+
+        // ---------- نوار بالا و دکمه‌های hero بر اساس وضعیت ورود ----------
+        if (loggedIn) {
+            $('navAuth').innerHTML = html`<a class="ui-btn" href="${panelUrl}">ورود به پنل</a>`;
+            $('heroCta').innerHTML = html`<a class="ui-btn" href="${panelUrl}">ورود به پنل</a>`;
+            $('regBox').innerHTML = html`<p style="margin-bottom:12px;">شما وارد شده‌اید.</p><a class="ui-btn ui-block" href="${panelUrl}">ورود به پنل</a>`;
+        } else {
+            $('navAuth').innerHTML = html`<a class="ui-btn ui-outline" href="index.html">ورود</a> <button type="button" class="ui-btn" id="navReg">ثبت‌نام کافه</button>`;
+            $('heroCta').innerHTML = html`<button type="button" class="ui-btn" id="heroReg">ثبت‌نام کافه</button><a class="ui-btn ui-outline" href="index.html">ورود کارکنان</a>`;
+            $('regBox').innerHTML = html`
+                <div id="error" class="error" role="alert"></div>
+                <form id="regStep1" novalidate>
+                    <label class="pub-label" for="cafeName">نام کافه</label>
+                    <input type="text" id="cafeName" autocomplete="organization">
+                    <label class="pub-label" for="phone">شماره تلفن مالک</label>
+                    <input type="text" id="phone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="09123456789">
+                    <div class="pub-hint" style="margin:-6px 0 12px;">کد تأیید به این شماره پیامک می‌شود.</div>
+                    <button type="submit" class="ui-btn ui-block" id="regRequestBtn">دریافت کد پیامکی</button>
+                </form>
+                <form id="regStep2" novalidate hidden>
+                    <p class="pub-hint" style="margin-bottom:10px;">کد ۵ رقمی به <b id="regSentTo" dir="ltr"></b> ارسال شد؛ تا ۲ دقیقه معتبر است.
+                        <button type="button" class="pub-textbtn" id="regWrongPhone">شماره اشتباه است؟</button></p>
+                    <label class="pub-label" for="regCode">کد پیامک‌شده</label>
+                    <input type="text" id="regCode" class="pub-otp" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="•••••">
+                    <button type="submit" class="ui-btn ui-block" id="regVerifyBtn">ثبت‌نام و ورود</button>
+                    <button type="button" class="ui-btn ui-outline ui-block" id="regResendBtn" style="margin-top:10px;" disabled>ارسال مجدد کد</button>
+                </form>`;
+            $('navReg').addEventListener('click', goRegister);
+            $('heroReg').addEventListener('click', goRegister);
+            $('regStep1').addEventListener('submit', e => { e.preventDefault(); requestRegisterOtp(false); });
+            $('regStep2').addEventListener('submit', e => { e.preventDefault(); registerCafe(); });
+            $('regResendBtn').addEventListener('click', () => requestRegisterOtp(true));
+            $('regWrongPhone').addEventListener('click', () => {
+                clearInterval(regTimer);
+                $('regCode').value = '';
+                $('regRequestBtn').disabled = false;
+                showError('');
+                regStep(1);
+                $('phone').focus();
+            });
+        }
+
+        // ---------- پلن‌ها ----------
+        async function loadPlans() {
+            try {
+                plans = await api.get('/subscription-plans');
+                $('plansGrid').innerHTML = plans.length === 0
+                    ? UI.stateEmpty('هنوز پلنی تعریف نشده', '')
+                    : plans.map(p => html`<div class="pub-plan">
+                        <b>${p.name}</b>
+                        <div class="pub-price">${Number(p.price).toLocaleString()} <small>تومان</small></div>
+                        <div class="pub-dur">اعتبار ${p.duration_days} روز</div>
+                        <button type="button" class="ui-btn ui-outline ui-block" data-plan="${p.id}">${loggedIn ? 'انتخاب این پلن' : 'ثبت‌نام و انتخاب این پلن'}</button>
+                    </div>`).join('');
+            } catch (err) {
+                $('plansGrid').innerHTML = UI.stateError('خطا در بارگذاری پلن‌ها.');
+            }
+        }
+
+        $('plansGrid').addEventListener('click', e => {
+            const b = e.target.closest('[data-plan]');
+            if (!b) return;
+            store.set('pending_plan', b.dataset.plan);
+            if (loggedIn) { window.location.href = 'subscribe.html?plan=' + encodeURIComponent(b.dataset.plan); return; }
+            const p = plans.find(x => String(x.id) === b.dataset.plan);
+            if (p) { $('planHint').hidden = false; $('planHint').textContent = `پلن انتخاب‌شده: ${p.name}؛ بعد از ثبت‌نام به صفحه‌ی خرید می‌روید.`; }
+            goRegister();
+        });
+
+        // ---------- ثبت‌نام ----------
+        function showError(msg) { const b = $('error'); if (!b) return; b.textContent = msg; b.style.display = msg ? 'block' : 'none'; }
+
+        // ثبت‌نام فقط با کد پیامکی (بدون رمز): ۱) POST /register/otp/request  ۲) POST /register با code
+        let regTimer = null, regName = '', regPhone = '', registering = false;
+
+        function regStep(n) { $('regStep1').hidden = n !== 1; $('regStep2').hidden = n !== 2; }
+
+        function startRegCountdown() {
+            const btn = $('regResendBtn');
+            let seconds = 60;
+            btn.disabled = true;
+            btn.textContent = `ارسال مجدد کد (${seconds})`;
+            clearInterval(regTimer);
+            regTimer = setInterval(() => {
+                seconds--;
+                if (seconds <= 0) { clearInterval(regTimer); btn.disabled = false; btn.textContent = 'ارسال مجدد کد'; }
+                else btn.textContent = `ارسال مجدد کد (${seconds})`;
+            }, 1000);
+        }
+
+        async function requestRegisterOtp(isResend) {
+            if (!isResend) {
+                regName = $('cafeName').value.trim();
+                regPhone = UI.normalizeDigits($('phone').value.trim());
+            }
+            showError('');
+            if (!regName || !regPhone) { showError('نام کافه و شماره تلفن الزامی است.'); return; }
+            const btn = isResend ? $('regResendBtn') : $('regRequestBtn');
+            btn.disabled = true;
+            try {
+                await api.post('/register/otp/request', { phone: regPhone });
+                $('regSentTo').textContent = regPhone;
+                regStep(2);
+                startRegCountdown();
+                $('regCode').focus();
+            } catch (err) {
+                showError(UI.errorText(err));
+                btn.disabled = false;
+            }
+        }
+
+        async function registerCafe() {
+            if (registering) return;
+            showError('');
+            const code = UI.normalizeDigits($('regCode').value.trim());
+            if (!code) { showError('کد پیامک‌شده را وارد کنید.'); return; }
+            registering = true;
+            const btn = $('regVerifyBtn');
+            btn.disabled = true; btn.textContent = 'در حال ثبت‌نام...';
+            try {
+                const result = await api.post('/register', { cafe_name: regName, phone: regPhone, code });
+                saveAuth(result.token, result.user);
+                window.location.href = 'subscribe.html';
+            } catch (err) {
+                showError(UI.errorText(err));
+                registering = false;
+                btn.disabled = false; btn.textContent = 'ثبت‌نام و ورود';
+            }
+        }
+
+        loadPlans();
+        if (location.hash === '#register' && !loggedIn) setTimeout(() => $('cafeName') && $('cafeName').focus(), 300);
+    </script>
+
+    <!-- افکت‌های بصری: ریویل اسکرول، اسپات‌لایت کارت‌ها، پارالاکس دانه‌ها، هدر -->
+    <script>
+        (function () {
+            const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // ریویل هنگام اسکرول
+            const rv = document.querySelectorAll('.hm-rv');
+            if ('IntersectionObserver' in window) {
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('hm-in'); io.unobserve(en.target); } });
+                }, { threshold: .15, rootMargin: '0px 0px -40px 0px' });
+                rv.forEach(el => io.observe(el));
+            } else { rv.forEach(el => el.classList.add('hm-in')); }
+
+            // سایه‌ی هدر بعد از اسکرول
+            const top = document.getElementById('top');
+            const onScroll = () => top.classList.toggle('hm-scrolled', window.scrollY > 8);
+            onScroll(); window.addEventListener('scroll', onScroll, { passive: true });
+
+            // اسپات‌لایت روی کارت‌های امکانات
+            document.querySelectorAll('.hm-card').forEach(c => {
+                c.addEventListener('pointermove', e => {
+                    const r = c.getBoundingClientRect();
+                    c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+                    c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+                });
+            });
+
+            // پارالاکس دانه‌های قهوه با حرکت ماوس
+            if (reduce || !window.matchMedia('(pointer: fine)').matches) return;
+            const hero = document.getElementById('hero');
+            const beans = hero.querySelectorAll('.hm-bean');
+            let raf = null, nx = 0, ny = 0;
+            hero.addEventListener('pointermove', e => {
+                const r = hero.getBoundingClientRect();
+                nx = (e.clientX - r.left) / r.width - .5;
+                ny = (e.clientY - r.top) / r.height - .5;
+                if (!raf) raf = requestAnimationFrame(() => {
+                    beans.forEach(b => {
+                        const d = parseFloat(b.dataset.depth) || 1;
+                        b.style.transform = `translate3d(${(-nx * 36 * d).toFixed(1)}px, ${(-ny * 36 * d).toFixed(1)}px, 0)`;
+                    });
+                    raf = null;
+                });
+            });
+            hero.addEventListener('pointerleave', () => beans.forEach(b => b.style.transform = ''));
+        })();
+    </script>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>

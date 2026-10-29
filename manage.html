@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت کافه - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1C1410">
+<style>
+        [hidden] { display: none !important; }
+        .pr-tools { display: grid; grid-template-columns: 1fr 170px 170px; gap: 10px; margin-bottom: 14px; }
+        .pr-tools input, .pr-tools select { margin: 0; }
+        .pr-sw { width: 40px; min-height: 22px; height: 22px; margin: 0; padding: 0; border-radius: 99px; background: var(--ui-line); position: relative; }
+        .pr-sw:hover { background: var(--ui-brass); }
+        .pr-sw::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s; }
+        .pr-sw[aria-checked="true"], .pr-sw[aria-checked="true"]:hover { background: var(--ui-ok); }
+        .pr-sw[aria-checked="true"]::after { inset-inline-start: 21px; }
+        .pr-sw:disabled { opacity: .45; }
+        .pr-name small { margin-inline-start: 6px; }
+        .pr-recipe-row > td { background: var(--ui-dim); white-space: normal; }
+        .cs-hint { font-size: 12px; color: var(--ui-brass-d); }
+        .pr-form label { display: block; font-size: 12px; font-weight: 700; color: var(--ui-brass-d); margin: 0 0 4px; }
+        .pr-form input[type=text], .pr-form input[type=number], .pr-form select { margin-bottom: 12px; }
+        .pr-form .pr-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ui-tx); margin-bottom: 10px; }
+        .pr-form .pr-check input { width: auto; margin: 0; }
+        .pr-cat { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+        .pr-cat input { margin: 0; }
+        .fin-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+        .jp-popup { z-index: 2500 !important; }
+        .rp-bar { height: 6px; border-radius: 99px; background: var(--ui-dim); min-width: 80px; }
+        .rp-bar i { display: block; height: 100%; border-radius: 99px; background: var(--ui-brass); }
+        .tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+        .tb-card { border: 1px solid var(--ui-line); border-radius: 12px; padding: 14px; background: var(--ui-card); display: flex; flex-direction: column; gap: 12px; }
+        .tb-card b { color: var(--ui-head); }
+        .tb-card.tb-off { background: var(--ui-dim); }
+        .tb-card.tb-off b { color: var(--ui-tx); opacity: .7; }
+        @media (max-width: 700px) { .pr-tools { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div id="pageContent">
+        <div id="lowStockBanner" class="ui-banner" style="display:none;"></div>
+
+        <!-- تب محصولات -->
+        <div id="tab-products" class="tab-content">
+            <div class="ui-card">
+                <div class="pr-tools">
+                    <input type="text" id="productSearch" placeholder="جستجوی محصول…" autocomplete="off">
+                    <select id="productStatusFilter">
+                        <option value="">همه‌ی وضعیت‌ها</option>
+                        <option value="active">فعال</option>
+                        <option value="inactive">غیرفعال</option>
+                    </select>
+                    <select id="productCategoryFilter"><option value="">همه‌ی دسته‌ها</option></select>
+                </div>
+                <div id="productList" class="ui-table-wrap"></div>
+            </div>
+        </div>
+
+        <!-- تب میزها -->
+        <div id="tab-tables" class="tab-content" style="display:none;">
+            <div class="ui-card">
+                <div id="tableList"></div>
+            </div>
+        </div>
+
+        <!-- تب کارمندان -->
+        <div id="tab-users" class="tab-content" style="display:none;">
+            <div class="ui-card">
+                <div id="userList" class="ui-table-wrap"></div>
+            </div>
+        </div>
+
+
+        <!-- تب انبار -->
+        <div id="tab-inventory" class="tab-content" style="display:none;">
+            <div id="inventoryStats" class="ui-stats" style="grid-template-columns:repeat(2,minmax(0,1fr)); max-width:460px;"></div>
+            <div class="ui-card">
+                <div class="pr-tools" style="grid-template-columns:1fr;">
+                    <input type="text" id="inventorySearch" placeholder="جستجوی کالا…" autocomplete="off">
+                </div>
+                <div id="inventoryList" class="ui-table-wrap"></div>
+            </div>
+        </div>
+
+        
+<!-- تب حسابداری -->
+        <div id="tab-finance" class="tab-content" style="display:none;">
+            <div class="ui-tabs" id="financeTabs" role="tablist">
+                <button type="button" class="ui-tab ui-on" data-fin="tx">تراکنش‌ها</button>
+                <button type="button" class="ui-tab" data-fin="pl">سود و زیان</button>
+                <button type="button" class="ui-tab" data-fin="disc">کدهای تخفیف</button>
+            </div>
+
+            <div id="fin-tx" class="ui-card">
+                <div id="financeTransactionList" class="ui-table-wrap"></div>
+                <div id="financePager"></div>
+            </div>
+
+            <div id="fin-pl" hidden>
+                <div class="ui-card">
+                    <div class="pr-tools" style="grid-template-columns:1fr 1fr auto;">
+                        <input type="text" id="financeFrom" data-jalali-picker placeholder="از تاریخ" dir="ltr">
+                        <input type="text" id="financeTo" data-jalali-picker placeholder="تا تاریخ" dir="ltr">
+                        <button type="button" class="ui-btn" id="financeApply">نمایش</button>
+                    </div>
+                </div>
+                <div id="financeSummaryBox"></div>
+            </div>
+
+            <div id="fin-disc" class="ui-card" hidden>
+                <div class="ui-card-hd">
+                    <h2>کدهای تخفیف رویدادی</h2>
+                    <button type="button" class="ui-btn ui-sm" data-need="discount.write" data-act="dc-add">افزودن کد</button>
+                </div>
+                <div id="discountCodeList" class="ui-table-wrap"></div>
+            </div>
+        </div>
+
+        <!-- تب گزارش‌ها -->
+        <div id="tab-reports" class="tab-content" style="display:none;">
+            <div class="ui-card">
+                <div class="pr-tools" style="grid-template-columns:1fr 1fr auto;">
+                    <input type="text" id="reportFrom" data-jalali-picker placeholder="از تاریخ" dir="ltr">
+                    <input type="text" id="reportTo" data-jalali-picker placeholder="تا تاریخ" dir="ltr">
+                    <button type="button" class="ui-btn" id="reportApply">نمایش</button>
+                </div>
+                <div class="cs-hint" style="margin-top:-4px;">پیش‌فرض: از ابتدای ماه شمسی جاری تا امروز</div>
+            </div>
+            <div id="salesReport" class="ui-stats" style="grid-template-columns:repeat(3,minmax(0,1fr));"></div>
+            <div class="ui-card">
+                <div class="ui-card-hd"><h2>پرفروش‌ترین محصولات</h2></div>
+                <div id="topProductsReport" class="ui-table-wrap"></div>
+            </div>
+            <div class="ui-card">
+                <div class="ui-card-hd"><h2>تفکیک پرداخت‌ها بر اساس روش</h2></div>
+                <div id="paymentMethodReportBox" class="ui-table-wrap"></div>
+            </div>
+            <div class="ui-card">
+                <div class="ui-card-hd">
+                    <h2>سفارش‌ها</h2>
+                    <select id="reportTableFilter" style="width:200px; margin:0;"><option value="">همه‌ی سفارش‌ها</option></select>
+                </div>
+                <div id="ordersReportBox" class="ui-table-wrap"></div>
+            </div>
+            <div class="ui-card">
+                <div class="ui-card-hd"><h2>کالاهای کم‌موجودی</h2></div>
+                <div id="lowStockReport" class="ui-table-wrap"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/jalali.js"></script>
+    <script>
+        requireAuth();
+        let user = getUser();
+        const { html, raw } = UI;
+        const shell = UI.mountShell({ content: '#pageContent', title: 'مدیریت', crumbs: ['مدیریت'] });
+        loadCurrentUser().then(u => { if (u) { user = u; UI.refreshShell(u); } });
+
+        // ---------- مسیریابی تب‌ها (هش: manage.html#inventory) ----------
+        const TABS = {
+            products:  { label: 'محصولات',  perm: 'product.read' },
+            tables:    { label: 'میزها',    perm: 'table.read' },
+            users:     { label: 'کارمندان', perm: 'users.read' },
+            inventory: { label: 'انبار',    perm: 'inventory.read' },
+            finance:   { label: 'حسابداری', perm: 'finance.read' },
+            reports:   { label: 'گزارش‌ها', perm: 'report.read' },
+        };
+        const allowedTabs = () => Object.keys(TABS).filter(k => UI.can(TABS[k].perm));
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            document.getElementById(`tab-${tab}`).style.display = 'block';
+            UI.setPage(TABS[tab].label, ['مدیریت', TABS[tab].label]);
+            renderPageActions(tab);
+
+            if (tab === 'products') loadProducts();
+            if (tab === 'users') loadUsers();
+            if (tab === 'reports') loadReports();
+            if (tab === 'inventory') loadInventory();
+            if (tab === 'finance') showFinSection(finSection);
+            if (tab === 'tables') loadTables();
+        }
+
+        function renderPageActions(tab) {
+            shell.actions.innerHTML = '';
+            if (tab === 'products') {
+                shell.actions.innerHTML = html`
+                    <button type="button" class="ui-btn ui-outline" data-pa="categories">مدیریت دسته‌بندی</button>
+                    <button type="button" class="ui-btn" data-need="product.write" data-pa="add-product">افزودن محصول</button>`;
+                UI.applyPermissions(shell.actions);
+            }
+            if (tab === 'users') {
+                shell.actions.innerHTML = html`<button type="button" class="ui-btn" data-need="users.write" data-pa="add-user">افزودن کارمند</button>`;
+                UI.applyPermissions(shell.actions);
+            }
+            if (tab === 'finance') {
+                shell.actions.innerHTML = html`<button type="button" class="ui-btn" data-need="finance.write" data-pa="add-fin">ثبت هزینه/درآمد</button>`;
+                UI.applyPermissions(shell.actions);
+            }
+            if (tab === 'tables') {
+                shell.actions.innerHTML = html`<button type="button" class="ui-btn" data-need="table.write" data-pa="add-table">افزودن میز</button>`;
+                UI.applyPermissions(shell.actions);
+            }
+            if (tab === 'inventory') {
+                shell.actions.innerHTML = html`
+                    <button type="button" class="ui-btn ui-outline" data-need="inventory.write" data-pa="add-item">افزودن کالا</button>
+                    <button type="button" class="ui-btn" data-need="inventory.write" data-pa="new-tx">ثبت تراکنش</button>`;
+                UI.applyPermissions(shell.actions);
+            }
+        }
+        shell.actions.addEventListener('click', e => {
+            const t = e.target.closest('[data-pa]');
+            if (!t || t.disabled) return;
+            if (t.dataset.pa === 'add-product') openProductForm();
+            if (t.dataset.pa === 'categories') openCategories();
+            if (t.dataset.pa === 'add-fin') openFinForm();
+            if (t.dataset.pa === 'add-user') openUserForm();
+            if (t.dataset.pa === 'add-table') openTableForm();
+            if (t.dataset.pa === 'add-item') openItemForm();
+            if (t.dataset.pa === 'new-tx') openTxForm();
+        });
+
+        function route() {
+            const allowed = allowedTabs();
+            if (allowed.length === 0) {
+                document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+                UI.setPage('مدیریت', ['مدیریت']);
+                document.getElementById('lowStockBanner').outerHTML = UI.stateEmpty('دسترسی به بخش مدیریت ندارید', 'نقش شما اجازه‌ی کار در این بخش را ندارد. از مالک کافه بخواهید دسترسی را بررسی کند.');
+                return;
+            }
+            let tab = location.hash.slice(1);
+            if (!TABS[tab] || !allowed.includes(tab)) {
+                tab = allowed[0];
+                history.replaceState(null, '', '#' + tab);
+                UI.refreshShell(user || getUser() || {});
+            }
+            switchTab(tab);
+        }
+        function initRouter() {
+            window.addEventListener('hashchange', route);
+            if (UI.can('inventory.write')) loadLowStockBanner();
+            route();
+        }
+
+        function showError(msg) { UI.toast(msg, 'err'); }
+
+        // ---------- محصولات ----------
+        let products = [];
+        let categories = [];
+        let inventoryItemsCache = [];
+        let savingProduct = false;
+        const $id = id => document.getElementById(id);
+        const money = n => Number(n || 0).toLocaleString();
+        const categoryOf = p => (p.category && p.category.name) || (categories.find(c => c.id === p.category_id) || {}).name || '';
+
+        async function loadCategories() {
+            try {
+                categories = await api.get('/product-categories');
+                const sel = $id('productCategoryFilter');
+                const cur = sel.value;
+                sel.innerHTML = '<option value="">همه‌ی دسته‌ها</option>' + categories.map(c => html`<option value="${c.id}">${c.name}</option>`).join('');
+                sel.value = cur;
+            } catch (err) { UI.apiError(err); }
+        }
+
+        async function loadProducts() {
+            const box = $id('productList');
+            if (products.length === 0) box.innerHTML = UI.stateLoading();
+            try {
+                const [list] = await Promise.all([api.get('/products'), loadCategories()]);
+                products = list;
+                renderProducts();
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        function renderProducts() {
+            const box = $id('productList');
+            if (products.length === 0) {
+                box.innerHTML = UI.stateEmpty('هنوز محصولی ثبت نشده', 'با دکمه‌ی «افزودن محصول» اولین محصول را بسازید.');
+                return;
+            }
+            const q = $id('productSearch').value.trim();
+            const st = $id('productStatusFilter').value;
+            const cat = $id('productCategoryFilter').value;
+            const list = products.filter(p =>
+                (!q || p.name.includes(q)) &&
+                (st === '' || (st === 'active') === !!p.is_active) &&
+                (!cat || String(p.category_id) === cat));
+            if (list.length === 0) {
+                box.innerHTML = UI.stateEmpty('محصولی با این فیلتر پیدا نشد', 'جستجو یا فیلتر را تغییر دهید.');
+                return;
+            }
+            const sw = (on, act, id, label) => html`<button type="button" class="pr-sw" role="switch" aria-checked="${!!on}" aria-label="${label}" data-need="product.write" data-act="${act}" data-id="${id}"></button>`;
+            box.innerHTML = html`<table class="ui-table">
+                <thead><tr><th>نام</th><th>دسته</th><th>قیمت (تومان)</th><th>فعال</th><th>مشمول تخفیف</th><th>عملیات</th></tr></thead>
+                <tbody>${list.map(p => html`
+                    <tr>
+                        <td class="pr-name"><b>${p.name}</b>${p.is_active ? '' : html`<small class="ui-badge ui-pending">غیرفعال</small>`}${p.is_tax_exempt ? html`<small class="ui-badge ui-ok">معاف از مالیات</small>` : ''}</td>
+                        <td>${categoryOf(p) || '—'}</td>
+                        <td class="ui-num">${money(p.price)}</td>
+                        <td>${sw(p.is_active, 'toggle-active', p.id, 'فعال')}</td>
+                        <td>${sw(p.is_discountable, 'toggle-disc', p.id, 'مشمول تخفیف')}</td>
+                        <td>
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-need="product.write" data-act="edit-product" data-id="${p.id}">ویرایش</button>
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-act="recipe" data-id="${p.id}">رسپی</button>
+                            <button type="button" class="ui-btn ui-danger ui-sm" data-need="product.write" data-act="delete-product" data-id="${p.id}">حذف</button>
+                        </td>
+                    </tr>
+                    <tr class="pr-recipe-row" id="recipe-row-${p.id}" hidden><td colspan="6"><div id="recipe-${p.id}"></div></td></tr>`)}
+                </tbody></table>`;
+            UI.applyPermissions(box);
+        }
+
+        $id('productSearch').addEventListener('input', renderProducts);
+        $id('productStatusFilter').addEventListener('change', renderProducts);
+        $id('productCategoryFilter').addEventListener('change', renderProducts);
+
+        $id('tab-products').addEventListener('click', e => {
+            const t = e.target.closest('[data-act]');
+            if (!t || t.disabled) return;
+            const id = Number(t.dataset.id);
+            const p = products.find(x => x.id === id);
+            switch (t.dataset.act) {
+                case 'toggle-active': return toggleProduct(id, !!(p && p.is_active));
+                case 'toggle-disc': return toggleDiscountable(id, !!(p && p.is_discountable));
+                case 'edit-product': return p && openProductForm(p);
+                case 'delete-product': return deleteProduct(id);
+                case 'recipe': return toggleRecipe(id);
+                case 'recipe-add': return addRecipeItem(Number(t.dataset.pid));
+                case 'recipe-del': return deleteRecipeItem(Number(t.dataset.pid), Number(t.dataset.rid));
+            }
+        });
+
+        function openProductForm(product) {
+            const isEdit = !!product;
+            const catOptions = categories.map(c => html`<option value="${c.id}" ${product && product.category_id === c.id ? raw('selected') : ''}>${c.name}</option>`);
+            const body = html`<div class="pr-form">
+                <label for="pfName">نام محصول</label>
+                <input type="text" id="pfName" value="${isEdit ? product.name : ''}" autocomplete="off">
+                <label for="pfPrice">قیمت (تومان)</label>
+                <input type="number" id="pfPrice" value="${isEdit ? Number(product.price) : ''}">
+                <label for="pfCat">دسته‌بندی</label>
+                <select id="pfCat"><option value="">بدون دسته‌بندی</option>${catOptions}</select>
+                ${isEdit
+                    ? html`<p class="cs-hint" style="margin-bottom:10px;">وضعیت مالیات: <b>${product.is_tax_exempt ? 'معاف از مالیات' : 'مشمول مالیات'}</b> (پس از ساخت قابل تغییر نیست)</p>`
+                    : html`<label class="pr-check"><input type="checkbox" id="pfTax"> معاف از مالیات</label>`}
+                <label class="pr-check"><input type="checkbox" id="pfDisc" ${!isEdit || product.is_discountable ? raw('checked') : ''}> مشمول کد تخفیف</label>
+            </div>`;
+            const dlg = UI.dialog({
+                title: isEdit ? 'ویرایش محصول' : 'افزودن محصول جدید',
+                content: body,
+                actions: [
+                    {
+                        label: isEdit ? 'ذخیره تغییرات' : 'افزودن محصول',
+                        close: false,
+                        onClick: async close => {
+                            if (savingProduct) return false;
+                            const q = sel => dlg.body.querySelector(sel);
+                            const name = q('#pfName').value.trim();
+                            const price = q('#pfPrice').value;
+                            const category_id = q('#pfCat').value;
+                            if (!name || price === '') { UI.toast('نام و قیمت الزامی است.', 'err'); return false; }
+                            const payload = { name, price: Number(price), is_discountable: q('#pfDisc').checked };
+                            if (!isEdit) payload.is_tax_exempt = q('#pfTax').checked;
+                            if (category_id) payload.category_id = Number(category_id);
+                            else if (isEdit && product.category_id) payload.category_id = null;
+                            savingProduct = true;
+                            try {
+                                if (isEdit) await api.put(`/products/${product.id}`, payload);
+                                else await api.post('/products', { ...payload, product_type: 'other' });
+                                UI.toast(isEdit ? 'تغییرات ذخیره شد.' : 'محصول افزوده شد.', 'ok');
+                                close(true);
+                                loadProducts();
+                            } catch (err) {
+                                UI.apiError(err);
+                            } finally { savingProduct = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#pfName').focus();
+        }
+
+        async function toggleProduct(id, currentlyActive) {
+            try {
+                await api.put(`/products/${id}`, { is_active: !currentlyActive });
+                loadProducts();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        async function toggleDiscountable(id, currentlyDiscountable) {
+            try {
+                await api.put(`/products/${id}`, { is_discountable: !currentlyDiscountable });
+                loadProducts();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        async function deleteProduct(id) {
+            const product = products.find(p => p.id === id);
+            const name = product ? product.name : 'این محصول';
+            const ok = await UI.confirm({
+                title: 'حذف محصول',
+                message: `با حذف «${name}»، این محصول از سفارش‌های ثبت‌شده‌ی قبلی هم حذف می‌شود ` +
+                    `(در آن سفارش‌ها فقط مبلغ باقی می‌ماند، بدون نام محصول). ادامه می‌دهید؟`,
+                confirmText: 'بله، حذف شود', danger: true,
+            });
+            if (!ok) return;
+            try {
+                await api.delete(`/products/${id}`);
+                UI.toast('محصول حذف شد.', 'ok');
+                loadProducts();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        // ---------- رسپی ----------
+        async function toggleRecipe(productId) {
+            const row = $id(`recipe-row-${productId}`);
+            const box = $id(`recipe-${productId}`);
+            if (!row.hidden) { row.hidden = true; return; }
+            row.hidden = false;
+            box.innerHTML = UI.stateLoading();
+            try {
+                if (inventoryItemsCache.length === 0) {
+                    inventoryItemsCache = await api.get('/inventory-items');
+                }
+                const recipe = await api.get(`/products/${productId}/ingredients`);
+                renderRecipe(productId, recipe);
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+            }
+        }
+
+        function renderRecipe(productId, recipe) {
+            const box = $id(`recipe-${productId}`);
+            const itemOptions = inventoryItemsCache.map(i => html`<option value="${i.id}">${i.name} (${i.unit})</option>`);
+            const rows = recipe.length === 0
+                ? raw('<p class="cs-hint" style="margin-bottom:8px;">هنوز رسپی‌ای ثبت نشده است.</p>')
+                : recipe.map(r => html`
+                    <div class="item-row" style="padding:6px 0;">
+                        <span class="name" style="font-size:13px;">${r.ingredient.name}</span>
+                        <span style="display:flex; align-items:center; gap:8px;">
+                            <span class="price" style="font-size:13px;">${r.quantity_required} ${r.ingredient.unit}</span>
+                            <button type="button" class="ui-btn ui-danger ui-sm" data-need="product.write" data-act="recipe-del" data-pid="${productId}" data-rid="${r.id}">حذف</button>
+                        </span>
+                    </div>`);
+            box.innerHTML = html`
+                <div style="font-size:13px; font-weight:700; margin-bottom:8px;">رسپی محصول</div>
+                ${rows}
+                <div style="display:flex; gap:8px; margin-top:10px;">
+                    <select id="recipeIngredient-${productId}" style="margin-bottom:0;"><option value="">انتخاب ماده اولیه</option>${itemOptions}</select>
+                    <input type="number" id="recipeQty-${productId}" placeholder="مقدار" style="margin-bottom:0;">
+                    <button type="button" class="ui-btn ui-sm" data-need="product.write" data-act="recipe-add" data-pid="${productId}">افزودن</button>
+                </div>`;
+            UI.applyPermissions(box);
+        }
+
+        async function addRecipeItem(productId) {
+            const ingredient_id = $id(`recipeIngredient-${productId}`).value;
+            const quantity_required = $id(`recipeQty-${productId}`).value;
+            if (!ingredient_id || !quantity_required) {
+                UI.toast('انتخاب ماده اولیه و وارد کردن مقدار الزامی است.', 'err');
+                return;
+            }
+            try {
+                await api.post(`/products/${productId}/ingredients`, {
+                    ingredient_id: Number(ingredient_id),
+                    quantity_required: Number(quantity_required),
+                });
+                renderRecipe(productId, await api.get(`/products/${productId}/ingredients`));
+            } catch (err) { UI.apiError(err); }
+        }
+
+        async function deleteRecipeItem(productId, recipeItemId) {
+            const ok = await UI.confirm({ title: 'حذف از رسپی', message: 'این ماده از رسپی حذف شود؟', confirmText: 'حذف', danger: true });
+            if (!ok) return;
+            try {
+                await api.delete(`/products/${productId}/ingredients/${recipeItemId}`);
+                renderRecipe(productId, await api.get(`/products/${productId}/ingredients`));
+            } catch (err) { UI.apiError(err); }
+        }
+
+        // ---------- دسته‌بندی محصولات ----------
+        function openCategories() {
+            const dlg = UI.dialog({ title: 'دسته‌بندی محصولات', content: html`<div id="catBox"></div>`, actions: [{ label: 'بستن', variant: 'outline' }] });
+            dlg.element.style.maxWidth = '520px';
+            const box = dlg.body.querySelector('#catBox');
+            let busyCat = false;
+
+            const render = () => {
+                box.innerHTML = html`
+                    <div class="pr-cat">
+                        <input type="text" id="catNew" placeholder="نام دسته‌بندی (مثلاً نوشیدنی گرم)">
+                        <button type="button" class="ui-btn" data-need="product.write" data-act="cat-add">افزودن</button>
+                    </div>
+                    ${categories.length === 0
+                        ? UI.stateEmpty('دسته‌بندی‌ای ثبت نشده', 'اولین دسته را بالا اضافه کنید.')
+                        : categories.map(c => html`<div class="pr-cat">
+                            <input type="text" value="${c.name}" data-cat-input="${c.id}">
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-need="product.write" data-act="cat-save" data-id="${c.id}">ذخیره</button>
+                            <button type="button" class="ui-btn ui-danger ui-sm" data-need="product.write" data-act="cat-del" data-id="${c.id}">حذف</button>
+                        </div>`)}`;
+                UI.applyPermissions(box);
+            };
+            const refresh = async () => { await loadProducts(); render(); };
+
+            box.addEventListener('click', async e => {
+                const t = e.target.closest('[data-act]');
+                if (!t || t.disabled || busyCat) return;
+                const id = Number(t.dataset.id);
+                busyCat = true;
+                try {
+                    if (t.dataset.act === 'cat-add') {
+                        const name = box.querySelector('#catNew').value.trim();
+                        if (!name) { UI.toast('نام دسته‌بندی الزامی است.', 'err'); return; }
+                        await api.post('/product-categories', { name });
+                        UI.toast('دسته‌بندی افزوده شد.', 'ok');
+                        await refresh();
+                    } else if (t.dataset.act === 'cat-save') {
+                        const name = box.querySelector(`[data-cat-input="${id}"]`).value.trim();
+                        if (!name) { UI.toast('نام دسته‌بندی الزامی است.', 'err'); return; }
+                        await api.put(`/product-categories/${id}`, { name });
+                        UI.toast('نام دسته‌بندی ذخیره شد.', 'ok');
+                        await refresh();
+                    } else if (t.dataset.act === 'cat-del') {
+                        const ok = await UI.confirm({ title: 'حذف دسته‌بندی', message: 'این دسته‌بندی حذف شود؟', confirmText: 'حذف', danger: true });
+                        if (!ok) return;
+                        await api.delete(`/product-categories/${id}`);
+                        UI.toast('دسته‌بندی حذف شد.', 'ok');
+                        await refresh();
+                    }
+                } catch (err) { UI.apiError(err); }
+                finally { busyCat = false; }
+            });
+            render();
+        }
+
+        // ---------- کارمندان ----------
+        const STAFF_ROLES = { manager: 'مدیر', cashier: 'صندوق‌دار', warehouse_keeper: 'انباردار' };
+        let staff = [];
+        let savingUser = false;
+        const firstError = err => {
+            const first = err && err.errors && Object.values(err.errors)[0];
+            return (first && first[0]) || (err && err.message) || 'خطای ناشناخته';
+        };
+
+        async function loadUsers() {
+            const box = $id('userList');
+            if (staff.length === 0) box.innerHTML = UI.stateLoading();
+            try {
+                staff = await api.get('/users');
+                renderUsers();
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        function renderUsers() {
+            const box = $id('userList');
+            if (staff.length === 0) { box.innerHTML = UI.stateEmpty('کارمندی ثبت نشده', ''); return; }
+            const me = String((user && user.id) ?? '');
+            box.innerHTML = html`<table class="ui-table">
+                <thead><tr><th>شماره تلفن</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <tbody>${staff.map(u => {
+                    const isMe = me !== '' && String(u.id) === me;
+                    return html`<tr>
+                        <td class="ui-num" dir="ltr" style="text-align:right;">${u.phone}${isMe ? html` <span class="cs-hint">(شما)</span>` : ''}</td>
+                        <td><span class="ui-badge ui-ok">${UI.ROLE_LABELS[u.role] || u.role}</span></td>
+                        <td>${u.is_active === false ? html`<span class="ui-badge ui-pending">غیرفعال</span>` : html`<span class="ui-badge ui-ok">فعال</span>`}</td>
+                        <td>${u.role !== 'owner' && !isMe ? html`
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-need="users.write" data-act="user-edit" data-id="${u.id}">ویرایش</button>
+                            ${u.is_active === false
+                                ? html`<button type="button" class="ui-btn ui-sm" data-need="users.write" data-act="user-on" data-id="${u.id}">فعال‌سازی مجدد</button>`
+                                : html`<button type="button" class="ui-btn ui-outline ui-sm" data-need="users.write" data-act="user-off" data-id="${u.id}">غیرفعال کردن</button>`}
+                            <button type="button" class="ui-btn ui-danger ui-sm" data-need="users.write" data-act="user-del" data-id="${u.id}">حذف</button>` : ''}</td>
+                    </tr>`;
+                })}</tbody></table>`;
+            UI.applyPermissions(box);
+        }
+
+        $id('tab-users').addEventListener('click', e => {
+            const t = e.target.closest('[data-act^=user-]');
+            if (!t || t.disabled) return;
+            const u = staff.find(x => String(x.id) === t.dataset.id);
+            if (!u) return;
+            switch (t.dataset.act) {
+                case 'user-del': return deleteUser(u);
+                case 'user-edit': return openUserEdit(u);
+                case 'user-on': return setUserActive(u, true);
+                case 'user-off': return setUserActive(u, false);
+            }
+        });
+
+        function openUserForm() {
+            const roleOpts = Object.entries(STAFF_ROLES).map(([k, v]) => html`<option value="${k}">${v}</option>`);
+            const dlg = UI.dialog({
+                title: 'افزودن کارمند جدید',
+                content: html`<div class="pr-form">
+                    <label for="ufPhone">شماره تلفن</label>
+                    <input type="text" id="ufPhone" inputmode="tel" dir="ltr" autocomplete="off">
+                    <label for="ufPass">رمز عبور</label>
+                    <input type="password" id="ufPass" autocomplete="new-password">
+                    <div class="cs-hint" style="margin:-6px 0 12px;">حداقل ۶ کاراکتر</div>
+                    <label for="ufRole">نقش</label>
+                    <select id="ufRole">${roleOpts}</select>
+                </div>`,
+                actions: [
+                    {
+                        label: 'افزودن کارمند',
+                        close: false,
+                        onClick: async close => {
+                            if (savingUser) return false;
+                            const q = sel => dlg.body.querySelector(sel);
+                            const phone = q('#ufPhone').value.trim();
+                            const password = q('#ufPass').value;
+                            const role = q('#ufRole').value;
+                            if (!phone || !password) { UI.toast('شماره و رمز عبور الزامی است.', 'err'); return false; }
+                            savingUser = true;
+                            try {
+                                await api.post('/users', { phone, password, role });
+                                UI.toast('کارمند افزوده شد.', 'ok');
+                                close(true);
+                                loadUsers();
+                            } catch (err) {
+                                if (err && err.status === 422) UI.toast(firstError(err), 'err');
+                                else UI.apiError(err);
+                            } finally { savingUser = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#ufPhone').focus();
+        }
+
+        async function deleteUser(u) {
+            const ok = await UI.confirm({
+                title: `حذف «${u.phone}»`,
+                message: 'اگر این کارمند سابقه‌ی فعالیت (سفارش یا تراکنش انبار) داشته باشد، حذف کامل نمی‌شود و فقط غیرفعال می‌شود.',
+                confirmText: 'ادامه', danger: true,
+            });
+            if (!ok) return;
+            try {
+                const res = await api.delete(`/users/${u.id}`);
+                UI.toast((res && res.message) || 'کارمند حذف شد.', 'ok');
+                loadUsers();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        
+function openUserEdit(u) {
+            const roleOpts = Object.entries(STAFF_ROLES).map(([k, v]) => html`<option value="${k}" ${u.role === k ? raw('selected') : ''}>${v}</option>`);
+            const dlg = UI.dialog({
+                title: `ویرایش «${u.phone}»`,
+                content: html`<div class="pr-form">
+                    <label for="ueRole">نقش</label>
+                    <select id="ueRole">${roleOpts}</select>
+                    <label for="uePass">رمز عبور جدید (اختیاری)</label>
+                    <input type="password" id="uePass" autocomplete="new-password">
+                    <div class="cs-hint" style="margin:-6px 0 12px;">خالی بگذارید تا رمز تغییر نکند (حداقل ۶ کاراکتر). تغییر نقش یا رمز، کارمند را از همه‌ی دستگاه‌ها خارج می‌کند.</div>
+                </div>`,
+                actions: [
+                    {
+                        label: 'ذخیره تغییرات',
+                        close: false,
+                        onClick: async close => {
+                            if (savingUser) return false;
+                            const q = sel => dlg.body.querySelector(sel);
+                            const payload = {};
+                            if (q('#ueRole').value !== u.role) payload.role = q('#ueRole').value;
+                            if (q('#uePass').value) payload.password = q('#uePass').value;
+                            if (Object.keys(payload).length === 0) { UI.toast('تغییری ایجاد نشده است.', 'err'); return false; }
+                            savingUser = true;
+                            try {
+                                await api.put(`/users/${u.id}`, payload);
+                                UI.toast('تغییرات ذخیره شد.', 'ok');
+                                close(true);
+                                loadUsers();
+                            } catch (err) {
+                                if (err && err.status === 422) UI.toast(firstError(err), 'err');
+                                else UI.apiError(err);
+                            } finally { savingUser = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+        }
+
+        async function setUserActive(u, active) {
+            if (!active) {
+                const ok = await UI.confirm({
+                    title: `غیرفعال کردن «${u.phone}»`,
+                    message: 'این کارمند از همه‌ی دستگاه‌ها خارج می‌شود و دیگر نمی‌تواند وارد شود. هر زمان بخواهید می‌توانید دوباره فعالش کنید.',
+                    confirmText: 'غیرفعال شود', danger: true,
+                });
+                if (!ok) return;
+            }
+            try {
+                await api.put(`/users/${u.id}`, { is_active: active });
+                UI.toast(active ? 'کارمند فعال شد.' : 'کارمند غیرفعال شد.', 'ok');
+                loadUsers();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        
+        // ---------- گزارش‌ها ----------
+        let lastRange = null;
+        const ORDER_STATUS = {
+            pending: 'در انتظار',
+            paid: 'پرداخت‌شده',
+            cancelled_before_payment: 'لغو (قبل از پرداخت)',
+            cancelled_after_payment: 'لغو (بعد از پرداخت)',
+        };
+
+        // پیش‌فرض: ابتدای ماه شمسی جاری تا امروز
+        function fillDefaultRange(fromEl, toEl) {
+            if (fromEl.value && toEl.value) return;
+            const now = new Date();
+            const [jy, jm] = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+            fromEl.value = toPersianDigits(`${jy}/${String(jm).padStart(2, '0')}/01`);
+            toEl.value = toPersianDigits(todayJalaliString());
+        }
+        // خواندن و اعتبارسنجی بازه؛ در صورت خطا null
+        function readRange(fromEl, toEl) {
+            const from = jalaliInputToGregorianISO(fromEl.value);
+            const to = jalaliInputToGregorianISO(toEl.value);
+            if (!from || !to) { UI.toast('بازه‌ی تاریخ نامعتبر است.', 'err'); return null; }
+            if (from > to) { UI.toast('تاریخ شروع باید قبل از تاریخ پایان باشد.', 'err'); return null; }
+            return { from, to };
+        }
+
+        $id('reportApply').addEventListener('click', () => loadReports());
+        $id('reportTableFilter').addEventListener('change', () => { if (lastRange) loadOrdersReport(lastRange.from, lastRange.to); });
+        $id('ordersReportBox').addEventListener('click', e => {
+            const r = e.target.closest('[data-oid]');
+            if (r) { const d = $id(`orderDetails-${r.dataset.oid}`); if (d) d.hidden = !d.hidden; }
+        });
+
+        async function fillReportTables() {
+            try {
+                tables = tables.length > 0 ? tables : await api.get('/tables?with_inactive=1');
+                const sel = $id('reportTableFilter');
+                const cur = sel.value;
+                sel.innerHTML = '<option value="">همه‌ی سفارش‌ها</option>' + tables.map(t => html`<option value="${t.id}">${t.label}</option>`).join('');
+                sel.value = cur;
+            } catch (e) { /* بدون دسترسی به میزها، فقط فیلتر میز در دسترس نیست */ }
+        }
+
+        async function loadOrdersReport(from, to) {
+            const box = $id('ordersReportBox');
+            box.innerHTML = UI.stateLoading();
+            const tableId = $id('reportTableFilter').value;
+            try {
+                const r = await api.get(`/reports/orders?from=${from}&to=${to}` + (tableId ? `&table_id=${tableId}` : ''));
+                if (r.orders.length === 0) { box.innerHTML = UI.stateEmpty('سفارشی در این بازه یافت نشد', ''); return; }
+                const shown = r.orders.slice(0, 200);
+                box.innerHTML = html`
+                    <div class="cs-hint" style="margin-bottom:8px;">${r.total_orders} سفارش — مجموع فروش (پرداخت‌شده): <b>${money(r.total_revenue)} تومان</b></div>
+                    <table class="ui-table"><thead><tr><th>شماره</th><th>نوع / میز</th><th>وضعیت</th><th>مبلغ (تومان)</th></tr></thead>
+                    <tbody>${shown.map(o => html`
+                        <tr data-oid="${o.id}" style="cursor:pointer;">
+                            <td class="ui-num">#${o.order_number ?? o.id}</td>
+                            <td>${(o.order_type && o.order_type.label) || '-'}${o.table ? ' — ' + o.table.label : ''}</td>
+                            <td>${ORDER_STATUS[o.status] || o.status}</td>
+                            <td class="ui-num">${money(o.total_amount)}</td>
+                        </tr>
+                        <tr id="orderDetails-${o.id}" hidden><td colspan="4" style="background:var(--ui-dim);white-space:normal;">
+                            ${o.items.map(i => html`<div class="item-row" style="padding:4px 0;"><span>${i.product ? i.product.name : 'محصول حذف‌شده'} × ${i.quantity}</span><span>${money(i.quantity * i.unit_price)} تومان</span></div>`)}
+                        </td></tr>`)}</tbody></table>
+                    ${r.orders.length > 200 ? html`<p class="cs-hint" style="margin-top:8px;">۲۰۰ سفارش اول از ${r.orders.length} سفارش نمایش داده شد؛ بازه را کوچک‌تر کنید.</p>` : ''}`;
+            } catch (err) { box.innerHTML = UI.stateError(err.message); UI.apiError(err); }
+        }
+
+        async function loadReports() {
+            fillDefaultRange($id('reportFrom'), $id('reportTo'));
+            const range = readRange($id('reportFrom'), $id('reportTo'));
+            if (!range) return;
+            const { from, to } = range;
+            lastRange = range;
+
+            const sales = $id('salesReport'), top = $id('topProductsReport'), low = $id('lowStockReport'), pay = $id('paymentMethodReportBox');
+            top.innerHTML = low.innerHTML = pay.innerHTML = UI.stateLoading();
+            sales.innerHTML = '';
+            let failed = false;
+            const fail = (box, err) => {
+                box.innerHTML = UI.stateError(err.message);
+                if (!failed) { failed = true; UI.apiError(err); }
+            };
+
+            fillReportTables();
+            loadOrdersReport(from, to);
+            await Promise.all([
+                api.get(`/reports/sales?from=${from}&to=${to}`).then(r => {
+                    sales.innerHTML = html`
+                        <div class="ui-stat"><small>تعداد سفارش</small><b>${r.total_orders}</b></div>
+                        <div class="ui-stat"><small>مجموع فروش</small><b>${money(r.total_revenue)} <span style="font-size:12px;">تومان</span></b></div>
+                        <div class="ui-stat"><small>میانگین هر سفارش</small><b>${money(r.average_order_value)} <span style="font-size:12px;">تومان</span></b></div>`;
+                }).catch(err => fail(sales, err)),
+
+                api.get(`/reports/top-products?from=${from}&to=${to}`).then(r => {
+                    if (r.products.length === 0) { top.innerHTML = UI.stateEmpty('داده‌ای در این بازه نیست', ''); return; }
+                    const max = Math.max(...r.products.map(p => Number(p.total_revenue) || 0), 1);
+                    top.innerHTML = html`<table class="ui-table">
+                        <thead><tr><th>#</th><th>محصول</th><th>تعداد</th><th>مبلغ فروش (تومان)</th><th style="width:30%;"></th></tr></thead>
+                        <tbody>${r.products.map((p, i) => html`<tr>
+                            <td class="ui-num">${i + 1}</td><td><b>${p.name}</b></td>
+                            <td class="ui-num">${p.total_quantity}</td><td class="ui-num">${money(p.total_revenue)}</td>
+                            <td><div class="rp-bar"><i style="width:${Math.round(((Number(p.total_revenue) || 0) / max) * 100)}%"></i></div></td>
+                        </tr>`)}</tbody></table>`;
+                }).catch(err => fail(top, err)),
+
+                api.get(`/reports/payments-by-method?from=${from}&to=${to}`).then(r => {
+                    pay.innerHTML = r.by_method.length === 0
+                        ? UI.stateEmpty('پرداختی در این بازه ثبت نشده است', '')
+                        : html`<table class="ui-table"><thead><tr><th>روش پرداخت</th><th>تعداد تراکنش</th><th>مبلغ (تومان)</th></tr></thead>
+                            <tbody>${r.by_method.map(m => html`<tr><td>${m.label}</td><td class="ui-num">${m.count}</td><td class="ui-num">${money(m.total)}</td></tr>`)}
+                            <tr><td><b>مجموع</b></td><td></td><td class="ui-num">${money(r.total)}</td></tr></tbody></table>`;
+                }).catch(err => fail(pay, err)),
+
+                api.get('/reports/low-stock').then(r => {
+                    low.innerHTML = r.items.length === 0
+                        ? UI.stateEmpty('همه‌ی کالاها موجودی کافی دارند', '')
+                        : html`<table class="ui-table"><thead><tr><th>کالا</th><th>موجودی فعلی</th></tr></thead>
+                            <tbody>${r.items.map(i => html`<tr><td><b>${i.name}</b></td><td class="ui-num">${i.current_stock} ${i.unit}</td></tr>`)}</tbody></table>`;
+                }).catch(err => fail(low, err)),
+            ]);
+        }
+
+        async function loadLowStockBanner() {
+            try {
+                const items = await api.get('/inventory-alerts');
+                const banner = document.getElementById('lowStockBanner');
+
+                if (items.length === 0) {
+                    banner.style.display = 'none';
+                    return;
+                }
+
+                const list = items.map(i =>
+                    `${i.name} (${Number(i.current_stock).toLocaleString()} ${i.unit} باقی مانده)`
+                ).join('، ');
+
+                banner.innerHTML = UI.html`⚠️ <strong>هشدار کم‌موجودی:</strong> ${list}`;
+                banner.style.display = 'block';
+            } catch (err) {
+                // بی‌صدا رد می‌شویم تا بارگذاری اصلی صفحه مختل نشود
+            }
+        }
+
+        // ---------- انبار ----------
+        let inventoryItems = [];
+        let lowStockIds = new Set();
+        let savingInventory = false;
+        // «تنظیم دستی» عمداً در UI نیست؛ نوع‌های adjustment/sale_deduction فقط در تاریخچه برچسب دارند
+        const TX_TYPES = {
+            purchase:   { label: 'خرید',      sign: 1 },
+            return:     { label: 'مرجوعی',    sign: 1 },
+            waste:      { label: 'ضایعات',    sign: -1 },
+            damage:     { label: 'آسیب‌دیده', sign: -1 },
+            manual_out: { label: 'خروج دستی', sign: -1 },
+        };
+        const TX_LABELS = { adjustment: 'تنظیم موجودی', sale_deduction: 'کسر خودکار فروش' };
+        Object.entries(TX_TYPES).forEach(([k, v]) => { TX_LABELS[k] = v.label; });
+        const qtyFmt = n => (Math.round(Number(n) * 1000) / 1000).toLocaleString();
+
+        async function loadInventory() {
+            const box = $id('inventoryList');
+            if (inventoryItems.length === 0) box.innerHTML = UI.stateLoading();
+            try {
+                const [items, alerts] = await Promise.all([
+                    api.get('/inventory-items'),
+                    UI.can('inventory.write') ? api.get('/inventory-alerts').catch(() => []) : Promise.resolve([]),
+                ]);
+                inventoryItems = items;
+                inventoryItemsCache = items; // همان کش مواد اولیه‌ی رسپی را تازه نگه می‌دارد
+                lowStockIds = new Set(alerts.map(a => a.id).filter(x => x != null));
+                renderInventory();
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        function renderInventory() {
+            const lowCount = inventoryItems.filter(i => lowStockIds.has(i.id)).length;
+            $id('inventoryStats').innerHTML = html`
+                <div class="ui-stat"><small>تعداد کالا</small><b>${inventoryItems.length}</b></div>
+                <div class="ui-stat${lowCount > 0 ? ' ui-warn' : ''}"><small>کم‌موجودی</small><b>${lowCount}</b></div>`;
+
+            const box = $id('inventoryList');
+            if (inventoryItems.length === 0) {
+                box.innerHTML = UI.stateEmpty('هنوز کالایی ثبت نشده', 'با دکمه‌ی «افزودن کالا» اولین کالا را بسازید تا موجودی آن پیگیری شود.');
+                return;
+            }
+            const q = $id('inventorySearch').value.trim();
+            const list = inventoryItems.filter(i => !q || i.name.includes(q));
+            if (list.length === 0) { box.innerHTML = UI.stateEmpty('کالایی با این جستجو پیدا نشد', ''); return; }
+
+            box.innerHTML = html`<table class="ui-table">
+                <thead><tr><th>کالا</th><th>موجودی</th><th>آستانه هشدار</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <tbody>${list.map(i => {
+                    const stock = Number(i.current_stock);
+                    const badge = lowStockIds.has(i.id) ? html`<span class="ui-badge ui-pending">کم‌موجودی</span>`
+                        : stock < 0 ? html`<span class="ui-badge ui-bad">منفی</span>`
+                        : html`<span class="ui-badge ui-ok">عادی</span>`;
+                    return html`<tr>
+                        <td><b>${i.name}</b></td>
+                        <td class="ui-num">${qtyFmt(stock)} ${i.unit}</td>
+                        <td>${qtyFmt(i.low_stock_threshold)} ${i.unit}</td>
+                        <td>${badge}</td>
+                        <td>
+                            <button type="button" class="ui-btn ui-sm" data-need="inventory.write" data-act="inv-tx" data-id="${i.id}">ثبت تراکنش</button>
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-act="inv-hist" data-id="${i.id}">تاریخچه</button>
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-need="inventory.write" data-act="inv-edit" data-id="${i.id}">ویرایش</button>
+                            <button type="button" class="ui-btn ui-danger ui-sm" data-need="inventory.write" data-act="inv-del" data-id="${i.id}">حذف</button>
+                        </td></tr>`;
+                })}</tbody></table>`;
+            UI.applyPermissions(box);
+        }
+
+        $id('inventorySearch').addEventListener('input', renderInventory);
+        $id('tab-inventory').addEventListener('click', e => {
+            const t = e.target.closest('[data-act]');
+            if (!t || t.disabled) return;
+            const id = Number(t.dataset.id);
+            const item = inventoryItems.find(x => x.id === id);
+            if (!item) return;
+            switch (t.dataset.act) {
+                case 'inv-tx': return openTxForm(id);
+                case 'inv-hist': return openHistory(item);
+                case 'inv-edit': return openItemForm(item);
+                case 'inv-del': return deleteInventoryItem(item);
+            }
+        });
+
+        function openItemForm(item) {
+            const isEdit = !!item;
+            const body = html`<div class="pr-form">
+                <label for="ifName">نام کالا</label>
+                <input type="text" id="ifName" value="${isEdit ? item.name : ''}" placeholder="مثلاً دانه قهوه" autocomplete="off">
+                <label for="ifUnit">واحد</label>
+                <input type="text" id="ifUnit" value="${isEdit ? item.unit : ''}" placeholder="گرم، عدد، میلی‌لیتر" autocomplete="off">
+                <label for="ifThr">آستانه هشدار کم‌موجودی</label>
+                <input type="number" id="ifThr" min="0" step="any" value="${isEdit ? Number(item.low_stock_threshold) : ''}">
+            </div>`;
+            const dlg = UI.dialog({
+                title: isEdit ? 'ویرایش کالا' : 'افزودن کالای جدید',
+                content: body,
+                actions: [
+                    {
+                        label: isEdit ? 'ذخیره تغییرات' : 'افزودن کالا',
+                        close: false,
+                        onClick: async close => {
+                            if (savingInventory) return false;
+                            const q = sel => dlg.body.querySelector(sel);
+                            const name = q('#ifName').value.trim();
+                            const unit = q('#ifUnit').value.trim();
+                            const thr = q('#ifThr').value;
+                            if (!name || !unit || thr === '') { UI.toast('نام، واحد و آستانه هشدار الزامی است.', 'err'); return false; }
+                            const payload = { name, unit, low_stock_threshold: Number(thr) };
+                            savingInventory = true;
+                            try {
+                                if (isEdit) await api.put(`/inventory-items/${item.id}`, payload);
+                                else await api.post('/inventory-items', payload);
+                                UI.toast(isEdit ? 'تغییرات ذخیره شد.' : 'کالا افزوده شد.', 'ok');
+                                close(true);
+                                loadInventory();
+                                if (UI.can('inventory.write')) loadLowStockBanner();
+                            } catch (err) { UI.apiError(err); }
+                            finally { savingInventory = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#ifName').focus();
+        }
+
+        function openTxForm(preItemId) {
+            if (inventoryItems.length === 0) { UI.toast('ابتدا یک کالا اضافه کنید.', 'err'); return; }
+            const itemOpts = inventoryItems.map(i => html`<option value="${i.id}" ${i.id === preItemId ? raw('selected') : ''}>${i.name}</option>`);
+            const typeOpts = Object.entries(TX_TYPES).map(([k, v]) => html`<option value="${k}">${v.label} (${v.sign > 0 ? 'افزایش' : 'کاهش'})</option>`);
+            const body = html`<div class="pr-form">
+                <label for="tfItem">کالا</label><select id="tfItem">${itemOpts}</select>
+                <label for="tfType">نوع تراکنش</label><select id="tfType">${typeOpts}</select>
+                <label for="tfQty">مقدار <span id="tfUnit"></span></label>
+                <input type="number" id="tfQty" min="0" step="any" placeholder="عدد مثبت وارد کنید">
+                <div id="tfPreview" class="cs-hint" style="margin:-4px 0 12px;"></div>
+                <div id="tfPurchase">
+                    <label for="tfCost">قیمت خرید هر واحد (تومان)</label><input type="number" id="tfCost" min="0" step="any">
+                    <label for="tfSupplier">نام تامین‌کننده</label><input type="text" id="tfSupplier" autocomplete="off">
+                    <label for="tfRef">شماره فاکتور</label><input type="text" id="tfRef" autocomplete="off">
+                </div>
+                <label for="tfNote">توضیح (اختیاری)</label><input type="text" id="tfNote" autocomplete="off">
+            </div>`;
+
+            const dlg = UI.dialog({
+                title: 'ثبت تراکنش انبار',
+                content: body,
+                actions: [
+                    {
+                        label: 'ثبت تراکنش',
+                        close: false,
+                        onClick: async close => {
+                            if (savingInventory) return false;
+                            const q = sel => dlg.body.querySelector(sel);
+                            const item = current();
+                            const type = q('#tfType').value;
+                            const qty = Number(q('#tfQty').value);
+                            if (!(qty > 0)) { UI.toast('مقدار باید عددی بزرگ‌تر از صفر باشد.', 'err'); return false; }
+                            const payload = { item_id: item.id, type, quantity: qty };
+                            if (type === 'purchase') {
+                                const cost = q('#tfCost').value, supplier = q('#tfSupplier').value.trim(), ref = q('#tfRef').value.trim();
+                                if (cost === '') { UI.toast('قیمت خرید الزامی است.', 'err'); return false; }
+                                if (!supplier) { UI.toast('نام تامین‌کننده الزامی است.', 'err'); return false; }
+                                if (!ref) { UI.toast('شماره فاکتور الزامی است.', 'err'); return false; }
+                                payload.unit_cost = Number(cost);
+                                payload.supplier = supplier;
+                                payload.reference_number = ref;
+                            }
+                            const note = q('#tfNote').value.trim();
+                            if (note) payload.note = note;
+
+                            const next = Number(item.current_stock) + TX_TYPES[type].sign * qty;
+                            if (next < 0) {
+                                const ok = await UI.confirm({
+                                    title: 'موجودی منفی می‌شود',
+                                    message: `موجودی «${item.name}» بعد از این تراکنش ${qtyFmt(next)} ${item.unit} می‌شود و تراکنش علامت‌گذاری خواهد شد. ادامه می‌دهید؟`,
+                                    confirmText: 'بله، ثبت شود', danger: true,
+                                });
+                                if (!ok) return false;
+                            }
+                            savingInventory = true;
+                            try {
+                                await api.post('/inventory-transactions', payload);
+                                UI.toast('تراکنش ثبت شد.', 'ok');
+                                close(true);
+                                loadInventory();
+                                if (UI.can('inventory.write')) loadLowStockBanner();
+                            } catch (err) { UI.apiError(err); }
+                            finally { savingInventory = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+
+            const q = sel => dlg.body.querySelector(sel);
+            const current = () => inventoryItems.find(i => String(i.id) === q('#tfItem').value);
+            const refresh = () => {
+                const item = current();
+                const type = q('#tfType').value;
+                q('#tfPurchase').hidden = type !== 'purchase';
+                q('#tfUnit').textContent = item ? `(${item.unit})` : '';
+                const qty = Number(q('#tfQty').value);
+                const prev = q('#tfPreview');
+                if (item && qty > 0) {
+                    const next = Number(item.current_stock) + TX_TYPES[type].sign * qty;
+                    prev.textContent = `موجودی فعلی: ${qtyFmt(item.current_stock)} ← بعد از ثبت (تخمینی): ${qtyFmt(next)} ${item.unit}` + (next < 0 ? ' — موجودی منفی می‌شود!' : '');
+                    prev.style.color = next < 0 ? 'var(--ui-brick)' : '';
+                } else {
+                    prev.textContent = item ? `موجودی فعلی: ${qtyFmt(item.current_stock)} ${item.unit}` : '';
+                    prev.style.color = '';
+                }
+            };
+            dlg.body.addEventListener('input', refresh);
+            dlg.body.addEventListener('change', refresh);
+            refresh();
+            q('#tfQty').focus();
+        }
+
+        async function openHistory(item) {
+            const dlg = UI.dialog({ title: `تاریخچه‌ی «${item.name}»`, content: UI.stateLoading(), actions: [{ label: 'بستن', variant: 'outline' }] });
+            dlg.element.style.maxWidth = '820px';
+            try {
+                const all = await api.get(`/inventory-transactions?item_id=${item.id}`);
+                const list = all.slice(0, 50);
+                dlg.body.innerHTML = list.length === 0
+                    ? UI.stateEmpty('تراکنشی ثبت نشده', 'بعد از ثبت اولین تراکنش، تاریخچه اینجا نمایش داده می‌شود.')
+                    : html`<div class="ui-table-wrap"><table class="ui-table">
+                        <thead><tr><th>تاریخ</th><th>نوع</th><th>مقدار</th><th>قیمت واحد</th><th>تامین‌کننده</th><th>شماره فاکتور</th><th>توضیح</th></tr></thead>
+                        <tbody>${list.map(t => html`<tr>
+                            <td>${formatJalali(t.created_at, true)}</td>
+                            <td>${TX_LABELS[t.type] || t.type}${t.is_flagged ? html` <span class="ui-badge ui-bad">منفی</span>` : ''}</td>
+                            <td class="ui-num" dir="ltr">${qtyFmt(t.quantity)} ${item.unit}</td>
+                            <td>${t.unit_cost ? money(t.unit_cost) : '—'}</td>
+                            <td>${t.supplier || '—'}</td>
+                            <td>${t.reference_number || '—'}</td>
+                            <td style="white-space:normal;">${t.note || '—'}</td></tr>`)}</tbody></table></div>
+                        ${all.length > 50 ? html`<p class="cs-hint" style="margin-top:8px;">۵۰ تراکنش آخر از ${all.length} تراکنش نمایش داده شد.</p>` : ''}`;
+            } catch (err) {
+                dlg.body.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        async function deleteInventoryItem(item) {
+            const ok = await UI.confirm({
+                title: `حذف «${item.name}»`,
+                message: 'این کالا و تمام تاریخچه‌ی تراکنش‌های مرتبط با آن برای همیشه حذف می‌شود. ادامه می‌دهید؟',
+                confirmText: 'بله، حذف شود', danger: true,
+            });
+            if (!ok) return;
+            try {
+                await api.delete(`/inventory-items/${item.id}`);
+                UI.toast('کالا حذف شد.', 'ok');
+                loadInventory();
+                if (UI.can('inventory.write')) loadLowStockBanner();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        
+// ---------- حسابداری ----------
+        let finSection = 'tx';
+        let finPage = 1;
+        let savingFin = false;
+
+        function showFinSection(name) {
+            finSection = name;
+            ['tx', 'pl', 'disc'].forEach(k => { $id('fin-' + k).hidden = k !== name; });
+            document.querySelectorAll('#financeTabs [data-fin]').forEach(b => b.classList.toggle('ui-on', b.dataset.fin === name));
+            if (name === 'tx') loadFinanceTransactions();
+            if (name === 'pl') loadFinanceSummary();
+            if (name === 'disc') loadDiscountCodes();
+        }
+        $id('financeTabs').addEventListener('click', e => {
+            const b = e.target.closest('[data-fin]');
+            if (b) showFinSection(b.dataset.fin);
+        });
+
+        // ----- تراکنش‌ها -----
+        async function loadFinanceTransactions(page) {
+            if (page) finPage = page;
+            const box = $id('financeTransactionList');
+            if (!box.innerHTML) box.innerHTML = UI.stateLoading();
+            try {
+                const r = await api.get(`/financial-transactions?page=${finPage}`);
+                const list = r.data || r;
+                const last = r.last_page || 1;
+                if (list.length === 0 && finPage > 1) { finPage = Math.min(finPage - 1, last); return loadFinanceTransactions(); }
+                if (list.length === 0) {
+                    box.innerHTML = UI.stateEmpty('هنوز تراکنشی ثبت نشده', 'با «ثبت هزینه/درآمد» اولین تراکنش دستی را اضافه کنید.');
+                    $id('financePager').innerHTML = '';
+                    return;
+                }
+                box.innerHTML = html`<table class="ui-table">
+                    <thead><tr><th>تاریخ</th><th>دسته</th><th>توضیح</th><th>نوع</th><th>مبلغ (تومان)</th><th>عملیات</th></tr></thead>
+                    <tbody>${list.map(t => html`<tr>
+                        <td>${formatJalali(t.occurred_at, false)}</td>
+                        <td>${(t.category && t.category.name) || '-'}</td>
+                        <td style="white-space:normal;">${t.description || '—'}</td>
+                        <td><span class="ui-badge ${t.type === 'income' ? 'ui-ok' : 'ui-bad'}">${t.type === 'income' ? 'درآمد' : 'هزینه'}</span></td>
+                        <td class="ui-num">${money(t.amount)}</td>
+                        <td>
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-act="fin-detail" data-id="${t.id}">جزییات</button>
+                            ${t.source_type === 'manual' ? html`<button type="button" class="ui-btn ui-danger ui-sm" data-need="finance.write" data-act="fin-del" data-id="${t.id}">حذف</button>` : ''}
+                        </td></tr>`)}</tbody></table>`;
+                UI.applyPermissions(box);
+                const cur = r.current_page || finPage;
+                $id('financePager').innerHTML = last > 1 ? html`<div class="fin-pager">
+                    <button type="button" class="ui-btn ui-outline ui-sm" data-pg="${cur - 1}" ${cur <= 1 ? raw('disabled') : ''}>قبلی</button>
+                    <span class="cs-hint">صفحه ${cur} از ${last} — ${r.total} تراکنش</span>
+                    <button type="button" class="ui-btn ui-outline ui-sm" data-pg="${cur + 1}" ${cur >= last ? raw('disabled') : ''}>بعدی</button></div>` : '';
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        $id('fin-tx').addEventListener('click', async e => {
+            const pg = e.target.closest('[data-pg]');
+            if (pg && !pg.disabled) return loadFinanceTransactions(Number(pg.dataset.pg));
+            const t = e.target.closest('[data-act]');
+            if (!t || t.disabled) return;
+            if (t.dataset.act === 'fin-detail') return showTransactionDetails(t.dataset.id);
+            if (t.dataset.act === 'fin-del') {
+                const ok = await UI.confirm({ title: 'حذف تراکنش', message: 'این تراکنش حذف شود؟', confirmText: 'حذف', danger: true });
+                if (!ok) return;
+                try {
+                    await api.delete(`/financial-transactions/${t.dataset.id}`);
+                    UI.toast('تراکنش حذف شد.', 'ok');
+                    loadFinanceTransactions();
+                } catch (err) { UI.apiError(err); }
+            }
+        });
+
+        async function showTransactionDetails(id) {
+            const dlg = UI.dialog({ title: 'جزییات تراکنش', content: UI.stateLoading(), actions: [{ label: 'بستن', variant: 'outline' }] });
+            try {
+                dlg.body.innerHTML = renderTransactionDetails(await api.get(`/financial-transactions/${id}/details`));
+            } catch (err) {
+                dlg.body.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        function renderTransactionDetails(d) {
+            const typeLabel = d.type === 'income' ? 'درآمد' : 'هزینه';
+            const row = (k, v) => html`<div class="stat-row"><span>${k}</span><strong>${v}</strong></div>`;
+            let extra = '';
+            if (d.source_type === 'payment' && d.order) {
+                const methodLabels = { cash: 'نقدی', manual_card_reader: 'کارت‌خوان', online_gateway: 'درگاه آنلاین' };
+                extra = html`<hr style="margin:10px 0;">
+                    ${row('شماره سفارش', '#' + d.order.id)}
+                    ${row('روش پرداخت', methodLabels[d.order.method] || d.order.method)}
+                    <div style="margin-top:10px;">${d.order.items.map(i => html`<div class="item-row" style="padding:6px 0;"><span class="name" style="font-size:13px;">${i.product_name}</span><span class="price" style="font-size:13px;">${i.quantity} × ${money(i.unit_price)} تومان</span></div>`)}</div>`;
+            } else if (d.source_type === 'inventory_transaction' && d.inventory) {
+                extra = html`<hr style="margin:10px 0;">
+                    ${row('کالا', d.inventory.item_name)}
+                    ${row('مقدار', d.inventory.quantity)}
+                    ${d.inventory.unit_cost ? row('قیمت واحد', money(d.inventory.unit_cost) + ' تومان') : ''}
+                    ${d.inventory.supplier ? row('تامین‌کننده', d.inventory.supplier) : ''}
+                    ${d.inventory.reference_number ? row('شماره فاکتور', d.inventory.reference_number) : ''}`;
+            } else if (d.source_type === 'manual') {
+                extra = html`<hr style="margin:10px 0;">
+                    ${row('تاریخ ثبت‌شده', formatJalali(d.occurred_at, false))}
+                    ${d.description ? row('توضیح', d.description) : ''}`;
+            }
+            return html`${row('دسته‌بندی', `${d.category} (${typeLabel})`)}
+                ${row('مبلغ', money(d.amount) + ' تومان')}
+                ${row('ثبت‌شده در', formatJalali(d.created_at, true))}
+                ${extra}`;
+        }
+
+        function openFinForm() {
+            const dlg = UI.dialog({
+                title: 'ثبت هزینه/درآمد دستی',
+                content: html`<div class="pr-form">
+                    <label for="ftType">نوع</label>
+                    <select id="ftType"><option value="expense">هزینه</option><option value="income">درآمد</option></select>
+                    <label for="ftCat">دسته‌بندی (مثلاً اجاره، حقوق، قبض)</label>
+                    <input type="text" id="ftCat" autocomplete="off">
+                    <label for="ftAmount">مبلغ (تومان)</label>
+                    <input type="number" id="ftAmount" min="0" step="any">
+                    <label for="ftDesc">توضیح (اختیاری)</label>
+                    <input type="text" id="ftDesc" autocomplete="off">
+                    <label for="ftDate">تاریخ (اختیاری، پیش‌فرض امروز)</label>
+                    <input type="text" id="ftDate" data-jalali-picker dir="ltr" placeholder="انتخاب تاریخ">
+                </div>`,
+                actions: [
+                    {
+                        label: 'ثبت',
+                        close: false,
+                        onClick: async close => {
+                            if (savingFin) return false;
+                            const q = sel => dlg.body.querySelector(sel);
+                            const category_name = q('#ftCat').value.trim();
+                            const amount = q('#ftAmount').value;
+                            if (!category_name || amount === '') { UI.toast('دسته‌بندی و مبلغ الزامی است.', 'err'); return false; }
+                            const payload = { type: q('#ftType').value, category_name, amount: Number(amount) };
+                            const description = q('#ftDesc').value.trim();
+                            if (description) payload.description = description;
+                            if (q('#ftDate').value) {
+                                const iso = jalaliInputToGregorianISO(q('#ftDate').value);
+                                if (!iso) { UI.toast('فرمت تاریخ نامعتبر است.', 'err'); return false; }
+                                payload.occurred_at = iso;
+                            }
+                            savingFin = true;
+                            try {
+                                await api.post('/financial-transactions', payload);
+                                UI.toast('تراکنش ثبت شد.', 'ok');
+                                close(true);
+                                loadFinanceTransactions(1);
+                            } catch (err) {
+                                if (err && err.status === 422) UI.toast(firstError(err), 'err');
+                                else UI.apiError(err);
+                            } finally { savingFin = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            initJalaliPickers(dlg.body);
+            dlg.body.querySelector('#ftCat').focus();
+        }
+
+        // ----- سود و زیان -----
+        $id('financeApply').addEventListener('click', () => loadFinanceSummary());
+        async function loadFinanceSummary() {
+            fillDefaultRange($id('financeFrom'), $id('financeTo'));
+            const range = readRange($id('financeFrom'), $id('financeTo'));
+            if (!range) return;
+            const box = $id('financeSummaryBox');
+            box.innerHTML = UI.stateLoading();
+            try {
+                const s = await api.get(`/financial-summary?from=${range.from}&to=${range.to}`);
+                const net = Number(s.net_profit);
+                box.innerHTML = html`
+                    <div class="ui-stats" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                        <div class="ui-stat"><small>مجموع درآمد</small><b>${money(s.total_income)}</b></div>
+                        <div class="ui-stat"><small>مجموع هزینه</small><b>${money(s.total_expense)}</b></div>
+                        <div class="ui-stat"><small>سود خالص</small><b style="color:${net >= 0 ? 'var(--ui-ok)' : 'var(--ui-brick)'};">${money(net)}</b></div>
+                    </div>
+                    <div class="ui-card ui-table-wrap">${s.by_category.length === 0 ? UI.stateEmpty('داده‌ای در این بازه نیست', '') : html`
+                        <table class="ui-table"><thead><tr><th>دسته</th><th>نوع</th><th>مبلغ (تومان)</th></tr></thead>
+                        <tbody>${s.by_category.map(c => html`<tr><td>${c.name}</td><td><span class="ui-badge ${c.type === 'income' ? 'ui-ok' : 'ui-bad'}">${c.type === 'income' ? 'درآمد' : 'هزینه'}</span></td><td class="ui-num">${money(c.total)}</td></tr>`)}</tbody></table>`}</div>`;
+            } catch (err) { box.innerHTML = UI.stateError(err.message); UI.apiError(err); }
+        }
+
+        // ----- کدهای تخفیف -----
+        let discountCodes = [];
+        let savingDiscount = false;
+        async function loadDiscountCodes() {
+            const box = $id('discountCodeList');
+            if (discountCodes.length === 0) box.innerHTML = UI.stateLoading();
+            try {
+                discountCodes = await api.get('/discount-codes');
+                if (discountCodes.length === 0) { box.innerHTML = UI.stateEmpty('کد تخفیفی ثبت نشده', 'با «افزودن کد» یک کد رویدادی بسازید.'); return; }
+                box.innerHTML = html`<table class="ui-table"><thead><tr><th>کد</th><th>درصد</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                    <tbody>${discountCodes.map(c => html`<tr>
+                        <td class="ui-num" dir="ltr" style="text-align:right;">${c.code}</td>
+                        <td class="ui-num">${Number(c.percentage)}٪</td>
+                        <td><span class="ui-badge ${c.is_active ? 'ui-ok' : 'ui-pending'}">${c.is_active ? 'فعال' : 'غیرفعال'}</span></td>
+                        <td><button type="button" class="ui-btn ui-outline ui-sm" data-need="discount.write" data-act="dc-toggle" data-id="${c.id}">${c.is_active ? 'غیرفعال کردن' : 'فعال‌سازی'}</button></td>
+                    </tr>`)}</tbody></table>`;
+                UI.applyPermissions(box);
+            } catch (err) { box.innerHTML = UI.stateError(err.message); UI.apiError(err); }
+        }
+
+        $id('fin-disc').addEventListener('click', async e => {
+            const t = e.target.closest('[data-act]');
+            if (!t || t.disabled) return;
+            if (t.dataset.act === 'dc-add') return openDiscountForm();
+            if (t.dataset.act === 'dc-toggle') {
+                const c = discountCodes.find(x => String(x.id) === t.dataset.id);
+                if (!c) return;
+                try {
+                    await api.put(`/discount-codes/${c.id}`, { is_active: !c.is_active });
+                    loadDiscountCodes();
+                } catch (err) { UI.apiError(err); }
+            }
+        });
+
+        function openDiscountForm() {
+            const dlg = UI.dialog({
+                title: 'افزودن کد تخفیف',
+                content: html`<div class="pr-form">
+                    <label for="dcCode">کد تخفیف (مثلاً EID1405)</label>
+                    <input type="text" id="dcCode" dir="ltr" autocomplete="off">
+                    <label for="dcPct">درصد تخفیف</label>
+                    <input type="number" id="dcPct" min="0" step="any">
+                </div>`,
+                actions: [
+                    {
+                        label: 'افزودن کد',
+                        close: false,
+                        onClick: async close => {
+                            if (savingDiscount) return false;
+                            const code = dlg.body.querySelector('#dcCode').value.trim();
+                            const pct = dlg.body.querySelector('#dcPct').value;
+                            if (!code || pct === '') { UI.toast('کد و درصد تخفیف الزامی است.', 'err'); return false; }
+                            savingDiscount = true;
+                            try {
+                                await api.post('/discount-codes', { code, percentage: Number(pct) });
+                                UI.toast('کد تخفیف افزوده شد.', 'ok');
+                                close(true);
+                                loadDiscountCodes();
+                            } catch (err) {
+                                if (err && err.status === 422) UI.toast(firstError(err), 'err');
+                                else UI.apiError(err);
+                            } finally { savingDiscount = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#dcCode').focus();
+        }
+
+        
+        // ---------- میزها ----------
+        let tables = [];
+        let savingTable = false;
+
+        async function loadTables() {
+            const box = $id('tableList');
+            if (tables.length === 0) box.innerHTML = UI.stateLoading();
+            try {
+                // with_inactive: نیازمند تغییر Backend (TableController@index)؛ تا آن زمان نادیده گرفته می‌شود
+                tables = await api.get('/tables?with_inactive=1');
+                renderTables();
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
+        }
+
+        function renderTables() {
+            const box = $id('tableList');
+            if (tables.length === 0) {
+                box.innerHTML = UI.stateEmpty('هنوز میزی ثبت نشده', 'با دکمه‌ی «افزودن میز» اولین میز را بسازید تا در صندوق قابل انتخاب شود.');
+                return;
+            }
+            const list = tables;
+
+            box.innerHTML = html`<div class="tb-grid">${list.map(t => html`
+                <div class="tb-card${t.is_active ? '' : ' tb-off'}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <b>${t.label}</b>
+                        <span class="ui-badge ${t.is_active ? 'ui-ok' : 'ui-pending'}">${t.is_active ? 'فعال' : 'غیرفعال'}</span>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${t.is_active
+                            ? html`<button type="button" class="ui-btn ui-outline ui-sm" data-need="table.write" data-act="tb-off" data-id="${t.id}">غیرفعال کردن</button>`
+                            : html`<button type="button" class="ui-btn ui-sm" data-need="table.write" data-act="tb-on" data-id="${t.id}">فعال‌سازی مجدد</button>`}
+                        <button type="button" class="ui-btn ui-outline ui-sm" data-need="table.write" data-act="tb-rename" data-id="${t.id}">تغییر نام</button>
+                    </div>
+                </div>`)}</div>`;
+            UI.applyPermissions(box);
+        }
+
+        $id('tab-tables').addEventListener('click', async e => {
+            const t = e.target.closest('[data-act]');
+            if (!t || t.disabled) return;
+            const id = Number(t.dataset.id);
+            const table = tables.find(x => x.id === id);
+            if (!table) return;
+            if (t.dataset.act === 'tb-rename') return openTableForm(table);
+            if (t.dataset.act === 'tb-on') return setTableActive(table, true);
+            if (t.dataset.act === 'tb-off') {
+                const ok = await UI.confirm({
+                    title: `غیرفعال کردن «${table.label}»`,
+                    message: 'این میز از لیست انتخاب میز در صندوق حذف می‌شود. هر زمان بخواهید می‌توانید دوباره فعالش کنید.',
+                    confirmText: 'غیرفعال شود',
+                });
+                if (ok) setTableActive(table, false);
+            }
+        });
+
+        async function setTableActive(table, active) {
+            try {
+                await api.put(`/tables/${table.id}`, { is_active: active });
+                UI.toast(active ? 'میز فعال شد.' : 'میز غیرفعال شد.', 'ok');
+                loadTables();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        function openTableForm(table) {
+            const isEdit = !!table;
+            const dlg = UI.dialog({
+                title: isEdit ? 'تغییر نام میز' : 'افزودن میز جدید',
+                content: html`<div class="pr-form">
+                    <label for="tbLabel">نام یا شماره میز</label>
+                    <input type="text" id="tbLabel" maxlength="50" value="${isEdit ? table.label : ''}" placeholder="مثلاً میز ۳" autocomplete="off">
+                </div>`,
+                actions: [
+                    {
+                        label: isEdit ? 'ذخیره' : 'افزودن میز',
+                        close: false,
+                        onClick: async close => {
+                            if (savingTable) return false;
+                            const label = dlg.body.querySelector('#tbLabel').value.trim();
+                            if (!label) { UI.toast('نام میز الزامی است.', 'err'); return false; }
+                            savingTable = true;
+                            try {
+                                if (isEdit) await api.put(`/tables/${table.id}`, { label });
+                                else await api.post('/tables', { label });
+                                UI.toast(isEdit ? 'نام میز ذخیره شد.' : 'میز افزوده شد.', 'ok');
+                                close(true);
+                                loadTables();
+                            } catch (err) { UI.apiError(err); }
+                            finally { savingTable = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            dlg.body.querySelector('#tbLabel').focus();
+        }
+
+        
+        initRouter();
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ورود - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1C1410">
+</head>
+<body class="pub">
+    <main class="pub-auth">
+        <div class="pub-card">
+            <a class="pub-brand" href="home.html" style="justify-content:center;"><i>ق</i>قهوه‌چیان</a>
+            <p class="pub-sub">ورود به پنل کافه</p>
+
+            <div class="pub-seg" role="tablist">
+                <button type="button" id="tabStaff" class="ui-on">کارمندان</button>
+                <button type="button" id="tabOwner">مالک کافه</button>
+            </div>
+
+            <div id="error" class="error" role="alert"></div>
+
+            <!-- ورود کارمندان با رمز عبور -->
+            <form id="staffForm" novalidate>
+                <label class="pub-label" for="staffPhone">شماره تلفن</label>
+                <input type="text" id="staffPhone" dir="ltr" inputmode="tel" autocomplete="username" placeholder="09123456789">
+                <label class="pub-label" for="staffPassword">رمز عبور</label>
+                <div class="pub-pw">
+                    <input type="password" id="staffPassword" autocomplete="current-password">
+                    <button type="button" class="ui-btn ui-outline" id="togglePw">نمایش</button>
+                </div>
+                <button type="submit" id="staffSubmit" class="ui-btn ui-block">ورود</button>
+            </form>
+
+            <!-- ورود مالک با کد پیامکی -->
+            <div id="ownerBox" hidden>
+                <form id="ownerStep1" novalidate>
+                    <label class="pub-label" for="ownerPhone">شماره تلفن مالک</label>
+                    <input type="text" id="ownerPhone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="09123456789">
+                    <button type="submit" id="requestBtn" class="ui-btn ui-block">دریافت کد پیامکی</button>
+                </form>
+                <form id="ownerStep2" novalidate hidden>
+                    <p class="pub-hint" style="margin-bottom:10px;">کد ۵ رقمی به <b id="sentTo" dir="ltr"></b> ارسال شد.
+                        <button type="button" class="pub-textbtn" id="wrongPhone">شماره اشتباه است؟</button></p>
+                    <label class="pub-label" for="ownerCode">کد پیامک‌شده</label>
+                    <input type="text" id="ownerCode" class="pub-otp" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="•••••">
+                    <button type="submit" id="verifyBtn" class="ui-btn ui-block">ورود</button>
+                    <button type="button" id="resendBtn" class="ui-btn ui-outline ui-block" style="margin-top:10px;" disabled>ارسال مجدد کد</button>
+                </form>
+            </div>
+
+            <div class="pub-foot">کافه‌ی جدید دارید؟ <a href="home.html#register">ثبت‌نام کافه</a></div>
+        </div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ui.js"></script>
+    <script>
+        if (isLoggedIn()) {
+            window.location.replace(UI.homeFor((getUser() || {}).role));
+        }
+
+        const $ = id => document.getElementById(id);
+        const norm = UI.normalizeDigits;
+
+        function showError(msg) { const b = $('error'); b.textContent = msg; b.style.display = 'block'; }
+        function clearError() { $('error').style.display = 'none'; }
+
+        function switchLoginTab(mode) {
+            const staff = mode === 'staff';
+            $('staffForm').hidden = !staff;
+            $('ownerBox').hidden = staff;
+            $('tabStaff').classList.toggle('ui-on', staff);
+            $('tabOwner').classList.toggle('ui-on', !staff);
+            clearError();
+        }
+        $('tabStaff').addEventListener('click', () => switchLoginTab('staff'));
+        $('tabOwner').addEventListener('click', () => switchLoginTab('owner'));
+        $('togglePw').addEventListener('click', () => {
+            const pw = $('staffPassword');
+            pw.type = pw.type === 'password' ? 'text' : 'password';
+            $('togglePw').textContent = pw.type === 'password' ? 'نمایش' : 'پنهان';
+        });
+
+        function finishLogin(result) {
+            saveAuth(result.token, result.user);
+            window.location.href = UI.homeFor(result.user && result.user.role);
+        }
+
+        // ---------- کارمندان ----------
+        $('staffForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            clearError();
+            const phone = norm($('staffPhone').value.trim());
+            const password = $('staffPassword').value;
+            if (!phone || !password) { showError('شماره تلفن و رمز عبور را وارد کنید.'); return; }
+            const btn = $('staffSubmit');
+            btn.disabled = true; btn.textContent = 'در حال ورود...';
+            try {
+                finishLogin(await api.post('/login', { phone, password }));
+            } catch (err) {
+                showError(UI.errorText(err));
+                btn.disabled = false; btn.textContent = 'ورود';
+            }
+        });
+
+        // ---------- مالک (کد پیامکی) ----------
+        let otpTimer = null;
+        let otpPhone = '';
+
+        function showStep(n) {
+            $('ownerStep1').hidden = n !== 1;
+            $('ownerStep2').hidden = n !== 2;
+        }
+
+        function startCountdown() {
+            const btn = $('resendBtn');
+            let seconds = 60;
+            btn.disabled = true;
+            btn.textContent = `ارسال مجدد کد (${seconds})`;
+            clearInterval(otpTimer);
+            otpTimer = setInterval(() => {
+                seconds--;
+                if (seconds <= 0) {
+                    clearInterval(otpTimer);
+                    btn.disabled = false;
+                    btn.textContent = 'ارسال مجدد کد';
+                } else {
+                    btn.textContent = `ارسال مجدد کد (${seconds})`;
+                }
+            }, 1000);
+        }
+
+        async function requestOtp(phone, isResend) {
+            clearError();
+            if (!phone) { showError('شماره تلفن را وارد کنید.'); return; }
+            const btn = isResend ? $('resendBtn') : $('requestBtn');
+            btn.disabled = true;
+            try {
+                await api.post('/otp/request', { phone });
+                otpPhone = phone;
+                $('sentTo').textContent = phone;
+                showStep(2);
+                startCountdown();
+                $('ownerCode').focus();
+            } catch (err) {
+                showError(UI.errorText(err));
+                btn.disabled = false;
+            }
+        }
+
+        $('ownerStep1').addEventListener('submit', e => { e.preventDefault(); requestOtp(norm($('ownerPhone').value.trim()), false); });
+        $('resendBtn').addEventListener('click', () => requestOtp(otpPhone, true));
+        $('wrongPhone').addEventListener('click', () => {
+            clearInterval(otpTimer);
+            $('ownerCode').value = '';
+            $('requestBtn').disabled = false;
+            clearError();
+            showStep(1);
+            $('ownerPhone').focus();
+        });
+
+        $('ownerStep2').addEventListener('submit', async e => {
+            e.preventDefault();
+            clearError();
+            const code = norm($('ownerCode').value.trim());
+            if (!code) { showError('کد پیامک‌شده را وارد کنید.'); return; }
+            const btn = $('verifyBtn');
+            btn.disabled = true; btn.textContent = 'در حال بررسی...';
+            try {
+                finishLogin(await api.post('/otp/verify', { phone: otpPhone, code }));
+            } catch (err) {
+                showError(UI.errorText(err));
+                btn.disabled = false; btn.textContent = 'ورود';
+            }
+        });
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>

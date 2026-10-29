@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ورود مدیریت مرکزی - قهوه‌چیان</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="pub">
+    <main class="pub-auth">
+        <div class="pub-card">
+            <a class="pub-brand" href="../home.html" style="justify-content:center;"><i>ق</i>قهوه‌چیان</a>
+            <p class="pub-sub">ورود مدیریت مرکزی</p>
+            <div id="error" class="error" role="alert"></div>
+
+            <form id="step1" novalidate>
+                <label class="pub-label" for="phone">شماره تلفن ادمین</label>
+                <input type="text" id="phone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="09123456789">
+                <button type="submit" id="requestBtn" class="ui-btn ui-block">دریافت کد پیامکی</button>
+            </form>
+            <form id="step2" novalidate hidden>
+                <p class="pub-hint" style="margin-bottom:10px;">کد ۶ رقمی به <b id="sentTo" dir="ltr"></b> ارسال شد؛ تا ۲ دقیقه معتبر است.
+                    <button type="button" class="pub-textbtn" id="wrongPhone">شماره اشتباه است؟</button></p>
+                <label class="pub-label" for="otpCode">کد پیامک‌شده</label>
+                <input type="text" id="otpCode" class="pub-otp" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+                <button type="submit" id="verifyBtn" class="ui-btn ui-block">ورود</button>
+                <button type="button" id="resendBtn" class="ui-btn ui-outline ui-block" style="margin-top:10px;" disabled>ارسال مجدد کد</button>
+            </form>
+        </div>
+    </main>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/adminAuth.js"></script>
+    <script src="../js/ui.js"></script>
+    <script>
+        if (isAdminLoggedIn()) window.location.replace('dashboard.html');
+
+        const $ = id => document.getElementById(id);
+        const norm = UI.normalizeDigits;
+        let timer = null, adminPhone = '';
+
+        function showError(msg) { const b = $('error'); b.textContent = msg; b.style.display = msg ? 'block' : 'none'; }
+        function showStep(n) { $('step1').hidden = n !== 1; $('step2').hidden = n !== 2; }
+
+        function startCountdown() {
+            const btn = $('resendBtn');
+            let seconds = 60;
+            btn.disabled = true;
+            btn.textContent = `ارسال مجدد کد (${seconds})`;
+            clearInterval(timer);
+            timer = setInterval(() => {
+                seconds--;
+                if (seconds <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = 'ارسال مجدد کد'; }
+                else btn.textContent = `ارسال مجدد کد (${seconds})`;
+            }, 1000);
+        }
+
+        async function requestOtp(phone, isResend) {
+            showError('');
+            if (!phone) { showError('شماره تلفن را وارد کنید.'); return; }
+            const btn = isResend ? $('resendBtn') : $('requestBtn');
+            btn.disabled = true;
+            try {
+                await adminApi.post('/admin/otp/request', { phone });
+                adminPhone = phone;
+                $('sentTo').textContent = phone;
+                showStep(2);
+                startCountdown();
+                $('otpCode').focus();
+            } catch (err) {
+                showError(UI.errorText(err));
+                btn.disabled = false;
+            }
+        }
+
+        $('step1').addEventListener('submit', e => { e.preventDefault(); requestOtp(norm($('phone').value.trim()), false); });
+        $('resendBtn').addEventListener('click', () => requestOtp(adminPhone, true));
+        $('wrongPhone').addEventListener('click', () => {
+            clearInterval(timer);
+            $('otpCode').value = '';
+            $('requestBtn').disabled = false;
+            showError('');
+            showStep(1);
+            $('phone').focus();
+        });
+
+        $('step2').addEventListener('submit', async e => {
+            e.preventDefault();
+            showError('');
+            const code = norm($('otpCode').value.trim());
+            if (!code) { showError('کد پیامک‌شده را وارد کنید.'); return; }
+            const btn = $('verifyBtn');
+            btn.disabled = true; btn.textContent = 'در حال بررسی...';
+            try {
+                const result = await adminApi.post('/admin/otp/verify', { phone: adminPhone, code });
+                saveAdminAuth(result.token, result.user);
+                window.location.href = 'dashboard.html';
+            } catch (err) {
+                showError(UI.errorText(err));
+                btn.disabled = false; btn.textContent = 'ورود';
+            }
+        });
+    </script>
+</body>
+</html>
