@@ -250,6 +250,7 @@
         }
 
         /* ---------- ثبت سفارش + پرداخت + فاکتور (یک مرحله) ---------- */
+        let pendingOrder = null; // { key, uuid } — شناسه‌ی تلاش در حال انجام
         async function checkout() {
             if (busy) return;
             const payload = buildPayload();
@@ -258,14 +259,25 @@
 
             const win = window.open('', '_blank'); // قبل از await تا popup-blocker مانع نشود
             setBusy(true);
+            // شناسه‌ی یکتا: اگر پاسخ گم شد و دوباره زدند، همان سبد همان شناسه را می‌فرستد
+            const key = JSON.stringify(payload);
+            if (!pendingOrder || pendingOrder.key !== key) pendingOrder = { key, uuid: crypto.randomUUID() };
             let order;
             try {
-                order = await api.post('/orders', { channel: 'cashier', ...payload });
+                order = await api.post('/orders', { channel: 'cashier', client_uuid: pendingOrder.uuid, ...payload });
             } catch (err) {
                 if (win) win.close();
                 setBusy(false);
+                if (err && err.status === 422 && err.errors && err.errors.client_uuid) {
+                    pendingOrder = null;
+                    resetForm();
+                    UI.toast('این سفارش قبلاً ثبت شده بود. از تب «سفارش‌های امروز» بررسی و پرداخت کنید.', 'err');
+                    loadTodayOrders();
+                    return;
+                }
                 return UI.apiError(err);
             }
+            pendingOrder = null;
             const num = order.order_number ?? order.id;
             resetForm();
             try {
@@ -441,7 +453,7 @@
             const box = $('todayOrdersList');
             if (list.length === 0) { box.innerHTML = UI.stateEmpty('سفارشی یافت نشد', 'سفارش‌های ثبت‌شده‌ی امروز اینجا نمایش داده می‌شود.'); return; }
 
-            box.innerHTML = html`<table class="ui-table"><thead><tr><th>شماره</th><th>نوع / میز</th><th>مبلغ</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>${list.map(o => {
+            box.innerHTML = html`<table class="ui-table"><thead><tr><th>شماره</th><th>نوع / میز</th><th>ثبت‌کننده</th><th>مبلغ</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>${list.map(o => {
                 const total = Number(o.total_amount) || 0;
                 const paid = Number(o.paid_total) || 0;
                 const remaining = Math.max(total - paid, 0);
@@ -451,13 +463,14 @@
                 return html`<tr>
                     <td class="ui-num">#${num}</td>
                     <td>${(o.order_type && o.order_type.label) || '-'}${o.table ? ' — ' + o.table.label : ''}</td>
+                    <td>${o.creator ? (o.creator.name || o.creator.phone) : '—'}</td>
                     <td class="ui-num">${fmt(total)}</td>
                     <td><span class="ui-badge ${cls}">${STATUS_LABELS[o.status] || o.status}</span></td>
                     <td>
                         ${o.status === 'pending' && remaining > 0 ? html`<button type="button" class="ui-btn ui-sm" data-need="payment.create" data-act="pay-order" data-id="${o.id}" data-amount="${remaining}">پرداخت${paid > 0 ? ' مانده' : ''}</button> ` : ''}
                         ${!isCancelled(o.status) ? html`<button type="button" class="ui-btn ui-outline ui-sm" data-need="order.read" data-act="edit" data-id="${o.id}">ویرایش</button> ` : ''}
                         ${o.status === 'paid' ? html`<button type="button" class="ui-btn ui-outline ui-sm" data-need="order.read" data-act="invoice" data-id="${o.id}">فاکتور</button> ` : ''}
-                        ${o.status === 'pending' ? html`<button type="button" class="ui-btn ui-danger ui-sm" data-need="order.cancel" data-act="cancel-order" data-id="${o.id}">لغو</button> ` : ''}
+                        ${(o.status === 'pending' || o.status === 'paid') ? html`<button type="button" class="ui-btn ui-danger ui-sm" data-need="order.cancel" data-act="cancel-order" data-id="${o.id}" data-status="${o.status}">لغو</button> ` : ''}
                         ${refundable > 0 ? html`<button type="button" class="ui-btn ui-danger ui-sm" data-need="payment.create" data-act="refund" data-id="${o.id}" data-amount="${refundable}">برگشت وجه ${fmt(refundable)}</button>` : ''}
                     </td></tr>`;
             })}</tbody></table>`.toString();

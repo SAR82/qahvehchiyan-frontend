@@ -31,6 +31,37 @@
         .jp-popup { z-index: 2500 !important; }
         .rp-bar { height: 6px; border-radius: 99px; background: var(--ui-dim); min-width: 80px; }
         .rp-bar i { display: block; height: 100%; border-radius: 99px; background: var(--ui-brass); }
+        .ch-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+        .ch-halves > .ui-card { margin-bottom: 0; min-width: 0; }
+        .ch-sub { color: var(--ui-tx); opacity: .7; font-size: 12px; }
+        .ch-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; opacity: .85; margin-bottom: 6px; }
+        .ch-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 5px; vertical-align: -1px; }
+        .ch-legend i.ch-line { height: 3px; border-radius: 0; vertical-align: 3px; background: var(--ui-head); }
+        .ch-chart { width: 100%; min-height: 120px; }
+        .ch-chart svg { display: block; width: 100%; height: auto; }
+        .ch-chart text { fill: var(--ui-tx); opacity: .75; font-family: inherit; }
+        .ch-seg { display: inline-flex; border: 1px solid var(--ui-line); border-radius: 8px; overflow: hidden; }
+        .ch-seg button { white-space: nowrap; font: inherit; font-size: 12px; background: transparent; color: var(--ui-tx); border: 0; padding: 4px 12px; cursor: pointer; }
+        .ch-seg button[aria-pressed="true"] { background: var(--ui-dim); color: var(--ui-head); font-weight: 800; }
+        .ch-hbar { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; gap: 8px; align-items: center; padding: 4px 0; font-size: 13px; }
+        .ch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ch-track { height: 12px; background: var(--ui-dim); border-radius: 6px; overflow: hidden; direction: rtl; display: block; }
+        .ch-fill { display: block; height: 100%; border-radius: 6px; background: var(--ui-brass); }
+        .ch-fill.ch-top { background: var(--ui-brass-d); }
+        .ch-fill.ch-muted { background: var(--ui-line); }
+        .ch-val { font-variant-numeric: tabular-nums; color: var(--ui-head); font-weight: 600; min-width: 64px; text-align: left; }
+        .ch-cols { display: flex; align-items: flex-end; gap: 4px; height: 190px; direction: rtl; padding-top: 18px; }
+        .ch-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+        .ch-bar { width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--ui-line); position: relative; }
+        .ch-bar.ch-peak { background: var(--ui-brass-d); }
+        .ch-bar em { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 11px; color: var(--ui-head); white-space: nowrap; font-weight: 600; }
+        .ch-col span { font-size: 11px; opacity: .75; }
+        .fin-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto auto; gap: 8px; align-items: center; margin-bottom: 12px; }
+        .fin-filters input, .fin-filters select { margin: 0; min-width: 0; }
+        @media (max-width: 760px) {
+            .ch-halves { grid-template-columns: minmax(0, 1fr); }
+            .fin-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
         .tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
         .tb-card { border: 1px solid var(--ui-line); border-radius: 12px; padding: 14px; background: var(--ui-card); display: flex; flex-direction: column; gap: 12px; }
         .tb-card b { color: var(--ui-head); }
@@ -95,6 +126,14 @@
             </div>
 
             <div id="fin-tx" class="ui-card">
+                <div class="fin-filters">
+                    <input type="text" id="finFrom" data-jalali-picker placeholder="از تاریخ" dir="ltr">
+                    <input type="text" id="finTo" data-jalali-picker placeholder="تا تاریخ" dir="ltr">
+                    <select id="finType" aria-label="نوع"><option value="">همه‌ی انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option></select>
+                    <select id="finCat" aria-label="دسته‌بندی"><option value="">همه‌ی دسته‌ها</option></select>
+                    <button type="button" class="ui-btn" id="finApply">نمایش</button>
+                    <button type="button" class="ui-btn ui-outline" id="finReset">حذف فیلتر</button>
+                </div>
                 <div id="financeTransactionList" class="ui-table-wrap"></div>
                 <div id="financePager"></div>
             </div>
@@ -107,7 +146,26 @@
                         <button type="button" class="ui-btn" id="financeApply">نمایش</button>
                     </div>
                 </div>
+
                 <div id="financeSummaryBox"></div>
+                <div id="financeCharts">
+                    <div class="ch-halves">
+                        <div class="ui-card">
+                            <div class="ui-card-hd"><h2>درآمد و هزینه</h2><span class="ch-sub" id="chIncExpSub"></span></div>
+                            <div class="ch-legend"><span><i style="background:var(--ui-ok)"></i>درآمد</span><span><i style="background:var(--ui-brick)"></i>هزینه</span><span><i class="ch-line"></i>سود خالص</span></div>
+                            <div class="ch-chart" id="chIncExp"></div>
+                        </div>
+                        <div class="ui-card">
+                            <div class="ui-card-hd"><h2>هزینه‌ها بر اساس دسته</h2><span class="ch-sub">سهم از کل هزینه‌ی بازه</span></div>
+                            <div id="chCats"></div>
+                        </div>
+                    </div>
+                    <div class="ui-card">
+                        <div class="ui-card-hd"><h2>هزینه‌ی خرید انبار</h2><span class="ch-sub" id="chPurchSub"></span></div>
+                        <div class="ch-chart" id="chPurch"></div>
+                    </div>
+                </div>
+                <div id="finGross"></div>
             </div>
 
             <div id="fin-disc" class="ui-card" hidden>
@@ -130,6 +188,21 @@
                 <div class="cs-hint" style="margin-top:-4px;">پیش‌فرض: از ابتدای ماه شمسی جاری تا امروز</div>
             </div>
             <div id="salesReport" class="ui-stats" style="grid-template-columns:repeat(3,minmax(0,1fr));"></div>
+            <div class="ch-halves">
+                <div class="ui-card">
+                    <div class="ui-card-hd"><h2>نمودار پرفروش‌ترین‌ها</h2>
+                        <div class="ch-seg" role="group" aria-label="معیار"><button type="button" aria-pressed="true" data-ch-prod="qty">تعداد</button><button type="button" aria-pressed="false" data-ch-prod="amt">مبلغ</button></div>
+                    </div>
+                    <div id="chProd"></div>
+                </div>
+                <div class="ui-card">
+                    <div class="ui-card-hd"><h2>ساعت‌های شلوغ</h2>
+                        <div class="ch-seg" role="group" aria-label="نمایش"><button type="button" aria-pressed="true" data-ch-busy="hour">ساعت روز</button><button type="button" aria-pressed="false" data-ch-busy="day">روز هفته</button></div>
+                    </div>
+                    <div class="ch-sub" id="chBusySub" style="margin-bottom:4px;"></div>
+                    <div class="ch-cols" id="chBusy"></div>
+                </div>
+            </div>
             <div class="ui-card">
                 <div class="ui-card-hd"><h2>پرفروش‌ترین محصولات</h2></div>
                 <div id="topProductsReport" class="ui-table-wrap"></div>
@@ -156,6 +229,8 @@
     <script src="js/auth.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/jalali.js"></script>
+    <script src="js/manage-charts.js"></script>
+
     <script>
         requireAuth();
         let user = getUser();
@@ -214,6 +289,14 @@
                     <button type="button" class="ui-btn" data-need="inventory.write" data-pa="new-tx">ثبت تراکنش</button>`;
                 UI.applyPermissions(shell.actions);
             }
+            if (tab === 'products') {
+                shell.actions.innerHTML = html`
+                    <button type="button" class="ui-btn ui-outline" data-need="pricing.write" data-pa="pricing-settings">تنظیمات قیمت‌گذاری</button>
+                    <button type="button" class="ui-btn ui-outline" data-need="product.write" data-pa="price-suggestions">پیشنهاد قیمت</button>
+                    <button type="button" class="ui-btn ui-outline" data-pa="categories">مدیریت دسته‌بندی</button>
+                    <button type="button" class="ui-btn" data-need="product.write" data-pa="add-product">افزودن محصول</button>`;
+                UI.applyPermissions(shell.actions);
+            }            
         }
         shell.actions.addEventListener('click', e => {
             const t = e.target.closest('[data-pa]');
@@ -225,6 +308,8 @@
             if (t.dataset.pa === 'add-table') openTableForm();
             if (t.dataset.pa === 'add-item') openItemForm();
             if (t.dataset.pa === 'new-tx') openTxForm();
+            if (t.dataset.pa === 'pricing-settings') openPricingSettings();
+            if (t.dataset.pa === 'price-suggestions') openPriceSuggestions();
         });
 
         function route() {
@@ -442,22 +527,44 @@
             }
         }
 
-        function renderRecipe(productId, recipe) {
+function renderRecipe(productId, recipe) {
             const box = $id(`recipe-${productId}`);
             const itemOptions = inventoryItemsCache.map(i => html`<option value="${i.id}">${i.name} (${i.unit})</option>`);
+
+            // بها فقط وقتی سرور فرستاده باشد (مالک و مدیر)
+            const hasCost = recipe.length > 0 && recipe.every(r => 'line_cost' in r);
+            const missing = hasCost ? recipe.filter(r => r.line_cost === null).length : 0;
+            const total = hasCost ? recipe.reduce((s, r) => s + (r.line_cost === null ? 0 : Number(r.line_cost)), 0) : 0;
+
+            const costCell = r => {
+                if (!hasCost) return '';
+                if (r.line_cost === null) return html`<span class="ui-badge ui-pending" title="برای این ماده هنوز خریدی با قیمت ثبت نشده">بدون خرید</span>`;
+                return html`<span class="price" style="font-size:13px;" title="قیمت واحد آخرین خرید: ${money(Math.round(Number(r.unit_cost) * 100) / 100)}">${money(Math.round(Number(r.line_cost)))} تومان</span>`;
+            };
+
             const rows = recipe.length === 0
                 ? raw('<p class="cs-hint" style="margin-bottom:8px;">هنوز رسپی‌ای ثبت نشده است.</p>')
                 : recipe.map(r => html`
                     <div class="item-row" style="padding:6px 0;">
                         <span class="name" style="font-size:13px;">${r.ingredient.name}</span>
                         <span style="display:flex; align-items:center; gap:8px;">
+                            ${costCell(r)}
                             <span class="price" style="font-size:13px;">${r.quantity_required} ${r.ingredient.unit}</span>
                             <button type="button" class="ui-btn ui-danger ui-sm" data-need="product.write" data-act="recipe-del" data-pid="${productId}" data-rid="${r.id}">حذف</button>
                         </span>
                     </div>`);
+
+            const totalRow = hasCost ? html`
+                <div class="item-row" style="padding:8px 0; border-top:1px solid var(--border, #ddd);">
+                    <span class="name" style="font-size:13px; font-weight:700;">جمع بهای مواد${missing > 0 ? ' (ناقص)' : ''}</span>
+                    <span class="price" style="font-size:13px; font-weight:700;">${money(Math.round(total))} تومان</span>
+                </div>
+                ${missing > 0 ? html`<p class="cs-hint" style="margin:0 0 8px;">برای ${missing} ماده هنوز خریدی با قیمت ثبت نشده؛ جمع بالا بدون آن‌هاست.</p>` : ''}` : '';
+
             box.innerHTML = html`
                 <div style="font-size:13px; font-weight:700; margin-bottom:8px;">رسپی محصول</div>
                 ${rows}
+                ${totalRow}
                 <div style="display:flex; gap:8px; margin-top:10px;">
                     <select id="recipeIngredient-${productId}" style="margin-bottom:0;"><option value="">انتخاب ماده اولیه</option>${itemOptions}</select>
                     <input type="number" id="recipeQty-${productId}" placeholder="مقدار" style="margin-bottom:0;">
@@ -572,10 +679,11 @@
             if (staff.length === 0) { box.innerHTML = UI.stateEmpty('کارمندی ثبت نشده', ''); return; }
             const me = String((user && user.id) ?? '');
             box.innerHTML = html`<table class="ui-table">
-                <thead><tr><th>شماره تلفن</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <thead><tr><th>نام</th><th>شماره تلفن</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead>
                 <tbody>${staff.map(u => {
                     const isMe = me !== '' && String(u.id) === me;
-                    return html`<tr>
+                     return html`<tr>
+                        <td>${u.name || '—'}</td>
                         <td class="ui-num" dir="ltr" style="text-align:right;">${u.phone}${isMe ? html` <span class="cs-hint">(شما)</span>` : ''}</td>
                         <td><span class="ui-badge ui-ok">${UI.ROLE_LABELS[u.role] || u.role}</span></td>
                         <td>${u.is_active === false ? html`<span class="ui-badge ui-pending">غیرفعال</span>` : html`<span class="ui-badge ui-ok">فعال</span>`}</td>
@@ -608,6 +716,8 @@
             const dlg = UI.dialog({
                 title: 'افزودن کارمند جدید',
                 content: html`<div class="pr-form">
+                    <label for="ufName">نام کارمند</label>
+                    <input type="text" id="ufName" maxlength="100" autocomplete="off">
                     <label for="ufPhone">شماره تلفن</label>
                     <input type="text" id="ufPhone" inputmode="tel" dir="ltr" autocomplete="off">
                     <label for="ufPass">رمز عبور</label>
@@ -623,13 +733,14 @@
                         onClick: async close => {
                             if (savingUser) return false;
                             const q = sel => dlg.body.querySelector(sel);
+                            const name = q('#ufName').value.trim();                            
                             const phone = q('#ufPhone').value.trim();
                             const password = q('#ufPass').value;
                             const role = q('#ufRole').value;
-                            if (!phone || !password) { UI.toast('شماره و رمز عبور الزامی است.', 'err'); return false; }
+                            if (!name || !phone || !password) { UI.toast('نام، شماره و رمز عبور الزامی است.', 'err'); return false; }
                             savingUser = true;
                             try {
-                                await api.post('/users', { phone, password, role });
+                                await api.post('/users', { name, phone, password, role });
                                 UI.toast('کارمند افزوده شد.', 'ok');
                                 close(true);
                                 loadUsers();
@@ -643,7 +754,7 @@
                     { label: 'انصراف', variant: 'outline' },
                 ],
             });
-            dlg.body.querySelector('#ufPhone').focus();
+            dlg.body.querySelector('#ufName').focus();
         }
 
         async function deleteUser(u) {
@@ -666,6 +777,8 @@ function openUserEdit(u) {
             const dlg = UI.dialog({
                 title: `ویرایش «${u.phone}»`,
                 content: html`<div class="pr-form">
+                    <label for="ueName">نام کارمند</label>
+                    <input type="text" id="ueName" maxlength="100" value="${u.name || ''}" autocomplete="off">
                     <label for="ueRole">نقش</label>
                     <select id="ueRole">${roleOpts}</select>
                     <label for="uePass">رمز عبور جدید (اختیاری)</label>
@@ -680,6 +793,8 @@ function openUserEdit(u) {
                             if (savingUser) return false;
                             const q = sel => dlg.body.querySelector(sel);
                             const payload = {};
+                            const newName = q('#ueName').value.trim();
+                            if (newName && newName !== (u.name || '')) payload.name = newName;
                             if (q('#ueRole').value !== u.role) payload.role = q('#ueRole').value;
                             if (q('#uePass').value) payload.password = q('#uePass').value;
                             if (Object.keys(payload).length === 0) { UI.toast('تغییری ایجاد نشده است.', 'err'); return false; }
@@ -771,15 +886,16 @@ function openUserEdit(u) {
                 const shown = r.orders.slice(0, 200);
                 box.innerHTML = html`
                     <div class="cs-hint" style="margin-bottom:8px;">${r.total_orders} سفارش — مجموع فروش (پرداخت‌شده): <b>${money(r.total_revenue)} تومان</b></div>
-                    <table class="ui-table"><thead><tr><th>شماره</th><th>نوع / میز</th><th>وضعیت</th><th>مبلغ (تومان)</th></tr></thead>
+                    <table class="ui-table"><thead><tr><th>شماره</th><th>نوع / میز</th><th>ثبت‌کننده</th><th>وضعیت</th><th>مبلغ (تومان)</th></tr></thead>
                     <tbody>${shown.map(o => html`
                         <tr data-oid="${o.id}" style="cursor:pointer;">
                             <td class="ui-num">#${o.order_number ?? o.id}</td>
                             <td>${(o.order_type && o.order_type.label) || '-'}${o.table ? ' — ' + o.table.label : ''}</td>
+                            <td>${o.creator ? (o.creator.name || o.creator.phone) : '—'}</td>
                             <td>${ORDER_STATUS[o.status] || o.status}</td>
                             <td class="ui-num">${money(o.total_amount)}</td>
                         </tr>
-                        <tr id="orderDetails-${o.id}" hidden><td colspan="4" style="background:var(--ui-dim);white-space:normal;">
+                        <tr id="orderDetails-${o.id}" hidden><td colspan="5" style="background:var(--ui-dim);white-space:normal;">
                             ${o.items.map(i => html`<div class="item-row" style="padding:4px 0;"><span>${i.product ? i.product.name : 'محصول حذف‌شده'} × ${i.quantity}</span><span>${money(i.quantity * i.unit_price)} تومان</span></div>`)}
                         </td></tr>`)}</tbody></table>
                     ${r.orders.length > 200 ? html`<p class="cs-hint" style="margin-top:8px;">۲۰۰ سفارش اول از ${r.orders.length} سفارش نمایش داده شد؛ بازه را کوچک‌تر کنید.</p>` : ''}`;
@@ -812,7 +928,11 @@ function openUserEdit(u) {
                         <div class="ui-stat"><small>میانگین هر سفارش</small><b>${money(r.average_order_value)} <span style="font-size:12px;">تومان</span></b></div>`;
                 }).catch(err => fail(sales, err)),
 
+                api.get(`/reports/busy-hours?from=${from}&to=${to}`).then(chBusyLoad)
+                    .catch(err => { $id('chBusy').innerHTML = UI.stateError(err.message); }),
+
                 api.get(`/reports/top-products?from=${from}&to=${to}`).then(r => {
+                    chProdLoad(r.products);
                     if (r.products.length === 0) { top.innerHTML = UI.stateEmpty('داده‌ای در این بازه نیست', ''); return; }
                     const max = Math.max(...r.products.map(p => Number(p.total_revenue) || 0), 1);
                     top.innerHTML = html`<table class="ui-table">
@@ -1003,7 +1123,8 @@ function openUserEdit(u) {
                 <input type="number" id="tfQty" min="0" step="any" placeholder="عدد مثبت وارد کنید">
                 <div id="tfPreview" class="cs-hint" style="margin:-4px 0 12px;"></div>
                 <div id="tfPurchase">
-                    <label for="tfCost">قیمت خرید هر واحد (تومان)</label><input type="number" id="tfCost" min="0" step="any">
+                    <label for="tfCost">قیمت کل فاکتور (تومان)</label><input type="number" id="tfCost" min="0" step="any">
+                    <div id="tfUnitCost" class="cs-hint" style="margin:-8px 0 12px;"></div>
                     <label for="tfSupplier">نام تامین‌کننده</label><input type="text" id="tfSupplier" autocomplete="off">
                     <label for="tfRef">شماره فاکتور</label><input type="text" id="tfRef" autocomplete="off">
                 </div>
@@ -1027,10 +1148,11 @@ function openUserEdit(u) {
                             const payload = { item_id: item.id, type, quantity: qty };
                             if (type === 'purchase') {
                                 const cost = q('#tfCost').value, supplier = q('#tfSupplier').value.trim(), ref = q('#tfRef').value.trim();
-                                if (cost === '') { UI.toast('قیمت خرید الزامی است.', 'err'); return false; }
+                                if (cost === '') { UI.toast('قیمت کل فاکتور الزامی است.', 'err'); return false; }
                                 if (!supplier) { UI.toast('نام تامین‌کننده الزامی است.', 'err'); return false; }
                                 if (!ref) { UI.toast('شماره فاکتور الزامی است.', 'err'); return false; }
-                                payload.unit_cost = Number(cost);
+                                // قیمت هر واحد = قیمت کل فاکتور ÷ مقدار (با دقت بالا تا جمع دوباره با فاکتور بخواند)
+                                payload.unit_cost = Number((Number(cost) / qty).toFixed(6));
                                 payload.supplier = supplier;
                                 payload.reference_number = ref;
                             }
@@ -1048,11 +1170,14 @@ function openUserEdit(u) {
                             }
                             savingInventory = true;
                             try {
-                                await api.post('/inventory-transactions', payload);
+                                const res = await api.post('/inventory-transactions', payload);
                                 UI.toast('تراکنش ثبت شد.', 'ok');
                                 close(true);
                                 loadInventory();
                                 if (UI.can('inventory.write')) loadLowStockBanner();
+                                if (res && Array.isArray(res.price_suggestions) && res.price_suggestions.length > 0) {
+                                    openPriceSuggestions(res.price_suggestions);
+                                }
                             } catch (err) { UI.apiError(err); }
                             finally { savingInventory = false; }
                             return false;
@@ -1070,6 +1195,9 @@ function openUserEdit(u) {
                 q('#tfPurchase').hidden = type !== 'purchase';
                 q('#tfUnit').textContent = item ? `(${item.unit})` : '';
                 const qty = Number(q('#tfQty').value);
+                const total = q('#tfCost').value;
+                q('#tfUnitCost').textContent = (type === 'purchase' && item && qty > 0 && total !== '')
+                    ? `قیمت هر واحد (محاسبه‌شده): ${money(Number(total) / qty)} تومان برای هر ${item.unit}` : '';
                 const prev = q('#tfPreview');
                 if (item && qty > 0) {
                     const next = Number(item.current_stock) + TX_TYPES[type].sign * qty;
@@ -1136,7 +1264,7 @@ function openUserEdit(u) {
             finSection = name;
             ['tx', 'pl', 'disc'].forEach(k => { $id('fin-' + k).hidden = k !== name; });
             document.querySelectorAll('#financeTabs [data-fin]').forEach(b => b.classList.toggle('ui-on', b.dataset.fin === name));
-            if (name === 'tx') loadFinanceTransactions();
+            if (name === 'tx') { fillFinCategoryFilter(); loadFinanceTransactions(); }            
             if (name === 'pl') loadFinanceSummary();
             if (name === 'disc') loadDiscountCodes();
         }
@@ -1151,12 +1279,15 @@ function openUserEdit(u) {
             const box = $id('financeTransactionList');
             if (!box.innerHTML) box.innerHTML = UI.stateLoading();
             try {
-                const r = await api.get(`/financial-transactions?page=${finPage}`);
+                const r = await api.get(`/financial-transactions?page=${finPage}${finFilterQuery()}`);
                 const list = r.data || r;
                 const last = r.last_page || 1;
                 if (list.length === 0 && finPage > 1) { finPage = Math.min(finPage - 1, last); return loadFinanceTransactions(); }
                 if (list.length === 0) {
-                    box.innerHTML = UI.stateEmpty('هنوز تراکنشی ثبت نشده', 'با «ثبت هزینه/درآمد» اولین تراکنش دستی را اضافه کنید.');
+                    const filtered = Object.values(finApplied).some(Boolean);
+                        box.innerHTML = filtered
+                            ? UI.stateEmpty('تراکنشی با این فیلتر نیست', 'فیلترها را عوض یا حذف کنید.')
+                            : UI.stateEmpty('هنوز تراکنشی ثبت نشده', 'با «ثبت هزینه/درآمد» اولین تراکنش دستی را اضافه کنید.');   
                     $id('financePager').innerHTML = '';
                     return;
                 }
@@ -1240,13 +1371,15 @@ function openUserEdit(u) {
         }
 
         function openFinForm() {
+            const NEW = '__new__';
             const dlg = UI.dialog({
                 title: 'ثبت هزینه/درآمد دستی',
                 content: html`<div class="pr-form">
                     <label for="ftType">نوع</label>
                     <select id="ftType"><option value="expense">هزینه</option><option value="income">درآمد</option></select>
-                    <label for="ftCat">دسته‌بندی (مثلاً اجاره، حقوق، قبض)</label>
-                    <input type="text" id="ftCat" autocomplete="off">
+                    <label for="ftCatSel">دسته‌بندی</label>
+                    <select id="ftCatSel"><option value="">در حال بارگذاری…</option></select>
+                    <input type="text" id="ftCat" autocomplete="off" placeholder="نام دسته را وارد کنید (از این به بعد در لیست می‌آید)" maxlength="255" hidden>
                     <label for="ftAmount">مبلغ (تومان)</label>
                     <input type="number" id="ftAmount" min="0" step="any">
                     <label for="ftDesc">توضیح (اختیاری)</label>
@@ -1261,7 +1394,8 @@ function openUserEdit(u) {
                         onClick: async close => {
                             if (savingFin) return false;
                             const q = sel => dlg.body.querySelector(sel);
-                            const category_name = q('#ftCat').value.trim();
+                            const picked = q('#ftCatSel').value;
+                            const category_name = picked === NEW ? q('#ftCat').value.trim() : picked;
                             const amount = q('#ftAmount').value;
                             if (!category_name || amount === '') { UI.toast('دسته‌بندی و مبلغ الزامی است.', 'err'); return false; }
                             const payload = { type: q('#ftType').value, category_name, amount: Number(amount) };
@@ -1289,7 +1423,37 @@ function openUserEdit(u) {
                 ],
             });
             initJalaliPickers(dlg.body);
-            dlg.body.querySelector('#ftCat').focus();
+
+            const sel = dlg.body.querySelector('#ftCatSel');
+            const txt = dlg.body.querySelector('#ftCat');
+            const typeSel = dlg.body.querySelector('#ftType');
+            const syncText = () => {
+                txt.hidden = sel.value !== NEW;
+                if (!txt.hidden) txt.focus();
+            };
+
+            // فهرست دسته‌ها را برای نوع انتخاب‌شده می‌خواند؛ با تغییر نوع دوباره
+            let loadSeq = 0;
+            async function loadCategories() {
+                const seq = ++loadSeq;
+                sel.innerHTML = '<option value="">در حال بارگذاری…</option>';
+                txt.hidden = true;
+                let res = { defaults: [], custom: [] };
+                try { res = await api.get(`/financial-categories?type=${typeSel.value}`); }
+                catch (err) { /* اگر فهرست نیامد، فقط «متفرقه» می‌ماند و ثبت دستی کار می‌کند */ }
+                if (seq !== loadSeq) return; // جواب قدیمی بعد از تغییر نوع
+                const group = (label, names) => names.length === 0 ? '' : html`<optgroup label="${label}">${names.map(n => html`<option value="${n}">${n}</option>`)}</optgroup>`;
+                sel.innerHTML = html`<option value="">انتخاب دسته‌بندی…</option>
+                    ${group('دسته‌های پیش‌فرض', res.defaults)}
+                    ${group('دسته‌های شما', res.custom)}
+                    <option value="${NEW}">متفرقه</option>`.toString();
+                // اگر فهرستی نیست (مثلاً درآمد بدون دسته‌ی قبلی)، مستقیم فیلد نوشتن باز شود
+                if (res.defaults.length === 0 && res.custom.length === 0) sel.value = NEW;
+                syncText();
+            }
+            sel.addEventListener('change', syncText);
+            typeSel.addEventListener('change', loadCategories);
+            loadCategories();
         }
 
         // ----- سود و زیان -----
@@ -1299,6 +1463,7 @@ function openUserEdit(u) {
             const range = readRange($id('financeFrom'), $id('financeTo'));
             if (!range) return;
             const box = $id('financeSummaryBox');
+            loadGrossProfit(range.from, range.to); // سود ناخالص فروش (جدا از سود خالص بالا)
             box.innerHTML = UI.stateLoading();
             try {
                 const s = await api.get(`/financial-summary?from=${range.from}&to=${range.to}`);
@@ -1312,7 +1477,53 @@ function openUserEdit(u) {
                     <div class="ui-card ui-table-wrap">${s.by_category.length === 0 ? UI.stateEmpty('داده‌ای در این بازه نیست', '') : html`
                         <table class="ui-table"><thead><tr><th>دسته</th><th>نوع</th><th>مبلغ (تومان)</th></tr></thead>
                         <tbody>${s.by_category.map(c => html`<tr><td>${c.name}</td><td><span class="ui-badge ${c.type === 'income' ? 'ui-ok' : 'ui-bad'}">${c.type === 'income' ? 'درآمد' : 'هزینه'}</span></td><td class="ui-num">${money(c.total)}</td></tr>`)}</tbody></table>`}</div>`;
+                        loadFinanceCharts(range, s);
             } catch (err) { box.innerHTML = UI.stateError(err.message); UI.apiError(err); }
+        }
+
+
+        // ----- سود ناخالص فروش (تخمینی) -----
+        const GP_REASONS = { no_recipe: 'رسپی ندارد', no_purchase: 'خرید یکی از مواد ثبت نشده' };
+        async function loadGrossProfit(from, to) {
+            const box = $id('finGross');
+            box.innerHTML = UI.stateLoading();
+            const r0 = n => money(Math.round(Number(n) || 0));
+            const pct = n => `${(Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}٪`;
+            try {
+                const g = await api.get(`/reports/gross-profit?from=${from}&to=${to}`);
+                const t = g.totals;
+                const profit = Number(t.profit);
+                const known = g.products.length > 0;
+                const warn = g.check && g.check.mismatched_orders > 0
+                    ? html`<div class="ui-banner">برای ${g.check.mismatched_orders} سفارش از ${g.check.orders} سفارش، مبلغ محاسبه‌شده‌ی گزارش با مبلغ ثبت‌شده نمی‌خواند؛ احتمالاً قاعده‌ی تخفیف یا مالیات با فرض این گزارش فرق دارد و عددها دقیق نیستند.</div>` : '';
+                box.innerHTML = html`
+                    <div class="ui-card" style="margin-top:16px;">
+                        <div class="ui-card-hd"><h2>سود ناخالص فروش (تخمینی)</h2></div>
+                        <p class="cs-hint" style="margin-bottom:12px;">فروش خالص هر محصول (بعد از تخفیف، بدون مالیات) منهای بهای مواد رسپی بر پایه‌ی قیمت آخرین خرید هر ماده تا پایان بازه. شامل ضایعات و هزینه‌های ثابت نیست؛ پس با «سود خالص» بالا فرق دارد.</p>
+                        ${warn}
+                        <div class="ui-stats" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+                            <div class="ui-stat"><small>فروش خالص</small><b>${r0(t.revenue)}</b></div>
+                            <div class="ui-stat"><small>بهای تمام‌شده</small><b>${r0(t.cost)}</b></div>
+                            <div class="ui-stat"><small>سود ناخالص</small><b style="color:${profit >= 0 ? 'var(--ui-ok)' : 'var(--ui-brick)'};">${r0(profit)}</b></div>
+                            <div class="ui-stat"><small>حاشیه سود</small><b>${pct(t.margin_percent)}</b></div>
+                        </div>
+                        <div class="ui-table-wrap">${known ? html`<table class="ui-table">
+                            <thead><tr><th>محصول</th><th>تعداد</th><th>فروش خالص</th><th>بهای هر واحد</th><th>بهای کل</th><th>سود</th><th>حاشیه</th></tr></thead>
+                            <tbody>${g.products.map(p => html`<tr>
+                                <td><b>${p.name}</b></td><td class="ui-num">${p.quantity}</td><td class="ui-num">${r0(p.revenue)}</td>
+                                <td class="ui-num">${r0(p.unit_cost)}</td><td class="ui-num">${r0(p.cost)}</td>
+                                <td class="ui-num" style="color:${Number(p.profit) >= 0 ? 'var(--ui-ok)' : 'var(--ui-brick)'};">${r0(p.profit)}</td>
+                                <td class="ui-num">${pct(p.margin_percent)}</td></tr>`)}</tbody></table>` : UI.stateEmpty('محصولی با بهای تمام‌شده‌ی معلوم در این بازه نیست', 'رسپی محصولات و خرید مواد را ثبت کنید.')}</div>
+                        ${g.unknown_products.length === 0 ? '' : html`
+                            <h3 style="margin:18px 0 6px; font-size:14px;">بهای تمام‌شده نامشخص (در جمع سود نیامده)</h3>
+                            <div class="ui-table-wrap"><table class="ui-table">
+                                <thead><tr><th>محصول</th><th>تعداد</th><th>فروش خالص</th><th>علت</th></tr></thead>
+                                <tbody>${g.unknown_products.map(p => html`<tr><td><b>${p.name}</b></td><td class="ui-num">${p.quantity}</td><td class="ui-num">${r0(p.revenue)}</td><td><span class="ui-badge ui-pending">${GP_REASONS[p.reason] || p.reason}</span></td></tr>`)}</tbody></table></div>`}
+                    </div>`;
+            } catch (err) {
+                box.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+            }
         }
 
         // ----- کدهای تخفیف -----
@@ -1488,7 +1699,138 @@ function openUserEdit(u) {
             dlg.body.querySelector('#tbLabel').focus();
         }
 
-        
+        // ---------- پیشنهاد قیمت و تنظیمات قیمت‌گذاری ----------
+        // (قبل از initRouter(); در انتهای همان تگ <script> اصلی manage.html بگذار)
+        let savingPricing = false;
+
+        // پنجره‌ی فهرست پیشنهادها؛ اگر preloaded ندهی، پیشنهادهای در انتظار از سرور خوانده می‌شود
+        async function openPriceSuggestions(preloaded) {
+            const dlg = UI.dialog({ title: 'پیشنهاد قیمت', content: UI.stateLoading(), actions: [{ label: 'بستن', variant: 'outline' }] });
+            dlg.element.style.maxWidth = '900px';
+            let list = preloaded;
+            try {
+                if (!list) list = await api.get('/price-suggestions');
+            } catch (err) {
+                dlg.body.innerHTML = UI.stateError(err.message);
+                UI.apiError(err);
+                return;
+            }
+            let busySg = false;
+
+            const render = () => {
+                if (list.length === 0) {
+                    dlg.body.innerHTML = UI.stateEmpty('پیشنهادی در انتظار نیست', 'قیمت محصولات با روش قیمت‌گذاری شما هم‌خوانی دارد.');
+                    return;
+                }
+                dlg.body.innerHTML = html`
+                    <p class="cs-hint" style="margin-bottom:10px;">قیمت‌ها قبل از مالیات‌اند. پیشنهادها فقط با تأیید شما روی قیمت محصول اعمال می‌شوند.</p>
+                    <div class="ui-table-wrap"><table class="ui-table">
+                        <thead><tr><th>محصول</th><th>قیمت فعلی</th><th>قیمت پیشنهادی</th><th>تغییر</th><th>بهای مواد</th><th>عملیات</th></tr></thead>
+                        <tbody>${list.map(s => {
+                            const cur = Number(s.current_price), sug = Number(s.suggested_price);
+                            const pct = cur > 0 ? Math.round((sug - cur) / cur * 1000) / 10 : null;
+                            return html`<tr>
+                                <td><b>${s.product ? s.product.name : '#' + s.product_id}</b></td>
+                                <td class="ui-num">${money(cur)}</td>
+                                <td class="ui-num"><b>${money(sug)}</b></td>
+                                <td><span class="ui-badge ui-pending" dir="ltr">${pct === null ? '—' : (pct > 0 ? '+' : '') + pct.toLocaleString() + '٪'}</span></td>
+                                <td class="ui-num">${money(Math.round(Number(s.cost)))}</td>
+                                <td>
+                                    <button type="button" class="ui-btn ui-sm" data-sg="apply" data-id="${s.id}">اعمال</button>
+                                    <button type="button" class="ui-btn ui-outline ui-sm" data-sg="reject" data-id="${s.id}">رد</button>
+                                </td></tr>`;
+                        })}</tbody></table></div>
+                    <div style="margin-top:12px;"><button type="button" class="ui-btn" data-sg="apply-all">اعمال همه</button></div>`;
+            };
+
+            dlg.body.addEventListener('click', async e => {
+                const b = e.target.closest('[data-sg]');
+                if (!b || b.disabled || busySg) return;
+                busySg = true;
+                try {
+                    if (b.dataset.sg === 'apply-all') {
+                        for (const s of [...list]) {
+                            await api.post(`/price-suggestions/${s.id}/apply`, {});
+                            list = list.filter(x => x.id !== s.id);
+                        }
+                        UI.toast('همه‌ی پیشنهادها اعمال شد.', 'ok');
+                    } else {
+                        const id = Number(b.dataset.id);
+                        await api.post(`/price-suggestions/${id}/${b.dataset.sg}`, {});
+                        list = list.filter(x => x.id !== id);
+                        UI.toast(b.dataset.sg === 'apply' ? 'قیمت محصول به‌روز شد.' : 'پیشنهاد رد شد.', 'ok');
+                    }
+                    loadProducts();
+                } catch (err) {
+                    UI.apiError(err);
+                } finally {
+                    busySg = false;
+                    render();
+                }
+            });
+            render();
+        }
+
+        // تنظیمات قیمت‌گذاری (فقط مالک)؛ بعد از ذخیره پیشنهاد همه‌ی محصولات ساخته می‌شود
+        async function openPricingSettings() {
+            let cur = { method: null, value: null };
+            try { cur = await api.get('/pricing-settings'); } catch (err) { UI.apiError(err); return; }
+            const HINTS = {
+                margin: 'درصد سود از قیمت فروش. مثلاً ۷۵ یعنی قیمت = بها ÷ ۰٫۲۵. بین ۰ و ۹۹٫۹.',
+                markup: 'ضریب روی بهای مواد. مثلاً ۳٫۶ یعنی قیمت = بها × ۳٫۶. بین ۱ و ۱۰۰.',
+            };
+            const dlg = UI.dialog({
+                title: 'تنظیمات قیمت‌گذاری',
+                content: html`<div class="pr-form">
+                    <p class="cs-hint" style="margin-bottom:12px;">یک روش برای همه‌ی محصولات. قیمت پیشنهادی از بهای مواد رسپی (بر پایه‌ی آخرین خرید هر ماده) ساخته و به نزدیک‌ترین ۵٬۰۰۰ تومان گرد می‌شود؛ فقط تغییر ۵٪ یا بیشتر پیشنهاد می‌شود.</p>
+                    <label for="psMethod">روش محاسبه</label>
+                    <select id="psMethod">
+                        <option value="margin" ${cur.method !== 'markup' ? raw('selected') : ''}>حاشیه‌ی سود (درصد)</option>
+                        <option value="markup" ${cur.method === 'markup' ? raw('selected') : ''}>ضریب روی بها</option>
+                    </select>
+                    <label for="psValue">مقدار</label>
+                    <input type="number" id="psValue" min="0" step="any" value="${cur.value == null ? '' : Number(cur.value)}">
+                    <div id="psHint" class="cs-hint"></div>
+                </div>`,
+                actions: [
+                    {
+                        label: 'ذخیره و محاسبه‌ی پیشنهادها',
+                        close: false,
+                        onClick: async close => {
+                            if (savingPricing) return false;
+                            const q = sel => dlg.body.querySelector(sel);
+                            const method = q('#psMethod').value;
+                            const rawValue = q('#psValue').value;
+                            const value = Number(rawValue);
+                            const [min, max] = method === 'margin' ? [0, 99.9] : [1, 100];
+                            if (rawValue === '' || !(value >= min && value <= max)) {
+                                UI.toast(method === 'margin' ? 'حاشیه‌ی سود باید بین ۰ و ۹۹٫۹ باشد.' : 'ضریب باید بین ۱ و ۱۰۰ باشد.', 'err');
+                                return false;
+                            }
+                            savingPricing = true;
+                            try {
+                                const res = await api.put('/pricing-settings', { method, value });
+                                close(true);
+                                if (res.suggestions && res.suggestions.length > 0) openPriceSuggestions(res.suggestions);
+                                else UI.toast('ذخیره شد؛ قیمت محصولات با این روش هم‌خوانی دارد.', 'ok');
+                            } catch (err) {
+                                if (err && err.status === 422) UI.toast(firstError(err), 'err');
+                                else UI.apiError(err);
+                            } finally { savingPricing = false; }
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
+            });
+            const updateHint = () => { dlg.body.querySelector('#psHint').textContent = HINTS[dlg.body.querySelector('#psMethod').value]; };
+            dlg.body.querySelector('#psMethod').addEventListener('change', updateHint);
+            updateHint();
+            dlg.body.querySelector('#psValue').focus();
+        }
+
+
+        initManageCharts();
         initRouter();
     </script>
     <script>

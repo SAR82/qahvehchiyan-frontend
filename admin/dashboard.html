@@ -74,7 +74,7 @@
         const money = n => Number(n || 0).toLocaleString();
         const admin = getAdmin() || {};
         // تا وقتی /admin/me نقش را تأیید نکرده، دکمه‌ی «ورود به پنل» فعال می‌ماند و Backend تصمیم می‌گیرد
-        let canImpersonate = true;
+        let canImpersonate = admin.role === 'super_admin';
         const apiErr = err => UI.apiError(err, { admin: true });
         const firstError = err => UI.errorText(err);
 
@@ -168,8 +168,9 @@
                     <td><div class="ad-acts">
                         ${(TRANSITIONS[c.status] || []).map(([to, label]) => html`<button type="button" class="ui-btn ui-sm${to === 'approved' ? '' : ' ui-outline'}" data-act="status" data-to="${to}" data-id="${c.id}">${label}</button>`)}
                         <button type="button" class="ui-btn ui-outline ui-sm" data-act="activate" data-id="${c.id}">فعال‌سازی اشتراک</button>
-                        <button type="button" class="ui-btn ui-outline ui-sm" data-act="impersonate" data-id="${c.id}" ${canImpersonate ? '' : raw('disabled title="فقط مدیر ارشد"')}>ورود به پنل</button>
-                        <button type="button" class="ui-btn ui-danger ui-sm" data-act="delete" data-id="${c.id}">حذف</button>
+                        ${canImpersonate ? html`
+                            <button type="button" class="ui-btn ui-outline ui-sm" data-act="impersonate" data-id="${c.id}">ورود به پنل</button>
+                            <button type="button" class="ui-btn ui-danger ui-sm" data-act="delete" data-id="${c.id}">حذف</button>` : ''}
                     </div></td></tr>`)}</tbody></table>`;
         }
 
