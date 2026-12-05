@@ -7,6 +7,10 @@
     <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
     <link rel="stylesheet" href="css/style.css">
     <meta name="theme-color" content="#1C1410">
+    <style>
+        .mn-img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
+        .item-row .name { flex: 1; }
+    </style>
 </head>
 <body class="pub">
     <main class="pub-narrow">
@@ -56,7 +60,7 @@
 
             box.innerHTML = sections.map(([name, items]) => html`<section class="ui-card">
                 <div class="ui-card-hd"><h2>${name}</h2></div>
-                ${items.map(p => html`<div class="item-row"><span class="name">${p.name}</span><span class="price">${Number(p.price).toLocaleString()} تومان</span></div>`)}
+                ${items.map(p => html`<div class="item-row">${p.image_url ? html`<img class="mn-img" src="${p.image_url}" alt="" loading="lazy">` : ''}<span class="name">${p.name}</span><span class="price">${Number(p.price).toLocaleString()} تومان</span></div>`)}
             </section>`).join('');
         }
 

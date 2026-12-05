@@ -19,6 +19,8 @@
         .pr-sw[aria-checked="true"]::after { inset-inline-start: 21px; }
         .pr-sw:disabled { opacity: .45; }
         .pr-name small { margin-inline-start: 6px; }
+        .pr-img-s { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; border: 1px solid var(--ui-line); vertical-align: middle; margin-inline-end: 8px; }
+        .pr-thumb { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--ui-line); margin-bottom: 8px; }
         .pr-recipe-row > td { background: var(--ui-dim); white-space: normal; }
         .cs-hint { font-size: 12px; color: var(--ui-brass-d); }
         .pr-form label { display: block; font-size: 12px; font-weight: 700; color: var(--ui-brass-d); margin: 0 0 4px; }
@@ -390,7 +392,7 @@
                 <thead><tr><th>نام</th><th>دسته</th><th>قیمت (تومان)</th><th>فعال</th><th>مشمول تخفیف</th><th>عملیات</th></tr></thead>
                 <tbody>${list.map(p => html`
                     <tr>
-                        <td class="pr-name"><b>${p.name}</b>${p.is_active ? '' : html`<small class="ui-badge ui-pending">غیرفعال</small>`}${p.is_tax_exempt ? html`<small class="ui-badge ui-ok">معاف از مالیات</small>` : ''}</td>
+                        <td class="pr-name">${p.image_url ? html`<img class="pr-img-s" src="${p.image_url}" alt="" loading="lazy">` : ''}<b>${p.name}</b>${p.is_active ? '' : html`<small class="ui-badge ui-pending">غیرفعال</small>`}${p.is_tax_exempt ? html`<small class="ui-badge ui-ok">معاف از مالیات</small>` : ''}</td>
                         <td>${categoryOf(p) || '—'}</td>
                         <td class="ui-num">${money(p.price)}</td>
                         <td>${sw(p.is_active, 'toggle-active', p.id, 'فعال')}</td>
@@ -440,6 +442,12 @@
                     ? html`<p class="cs-hint" style="margin-bottom:10px;">وضعیت مالیات: <b>${product.is_tax_exempt ? 'معاف از مالیات' : 'مشمول مالیات'}</b> (پس از ساخت قابل تغییر نیست)</p>`
                     : html`<label class="pr-check"><input type="checkbox" id="pfTax"> معاف از مالیات</label>`}
                 <label class="pr-check"><input type="checkbox" id="pfDisc" ${!isEdit || product.is_discountable ? raw('checked') : ''}> مشمول کد تخفیف</label>
+                <label for="pfImg">عکس محصول (اختیاری)</label>
+                ${isEdit && product.image_url
+                    ? html`<img id="pfImgPrev" class="pr-thumb" src="${product.image_url}" alt="">`
+                    : html`<img id="pfImgPrev" class="pr-thumb" alt="" hidden>`}
+                <input type="file" id="pfImg" accept="image/jpeg,image/png,image/webp" style="margin-bottom:10px;">
+                ${isEdit && product.image_url ? html`<label class="pr-check"><input type="checkbox" id="pfImgDel"> حذف عکس فعلی</label>` : ''}
             </div>`;
             const dlg = UI.dialog({
                 title: isEdit ? 'ویرایش محصول' : 'افزودن محصول جدید',
@@ -456,13 +464,18 @@
                             const category_id = q('#pfCat').value;
                             if (!name || price === '') { UI.toast('نام و قیمت الزامی است.', 'err'); return false; }
                             const payload = { name, price: Number(price), is_discountable: q('#pfDisc').checked };
+                            const imgFile = q('#pfImg').files[0] || null;
+                            const imgDel = !!(q('#pfImgDel') && q('#pfImgDel').checked);
+                            if (imgFile && imgFile.size > 5 * 1024 * 1024) { UI.toast('حجم عکس بیش از ۲۰ مگابایت است.', 'err'); return false; }
                             if (!isEdit) payload.is_tax_exempt = q('#pfTax').checked;
                             if (category_id) payload.category_id = Number(category_id);
                             else if (isEdit && product.category_id) payload.category_id = null;
                             savingProduct = true;
                             try {
+                                let saved = product;
                                 if (isEdit) await api.put(`/products/${product.id}`, payload);
-                                else await api.post('/products', { ...payload, product_type: 'other' });
+                                else saved = await api.post('/products', { ...payload, product_type: 'other' });
+                                await applyProductImage(saved.id, imgFile, imgDel);
                                 UI.toast(isEdit ? 'تغییرات ذخیره شد.' : 'محصول افزوده شد.', 'ok');
                                 close(true);
                                 loadProducts();
@@ -476,7 +489,49 @@
                 ],
             });
             dlg.body.querySelector('#pfName').focus();
+            // پیش‌نمایش عکس انتخاب‌شده
+            dlg.body.querySelector('#pfImg').addEventListener('change', e => {
+                const f = e.target.files[0];
+                const img = dlg.body.querySelector('#pfImgPrev');
+                if (!f) return;
+                img.src = URL.createObjectURL(f);
+                img.hidden = false;
+            });
         }
+
+        // عکس را قبل از آپلود کوچک می‌کند (سریع‌تر آپلود می‌شود و به حافظه‌ی سرور فشار نمی‌آورد)
+        async function shrinkProductImage(file, max = 800) {
+            try {
+                const bmp = await createImageBitmap(file);
+                const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(bmp.width * s));
+                c.height = Math.max(1, Math.round(bmp.height * s));
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, c.width, c.height);
+                ctx.drawImage(bmp, 0, 0, c.width, c.height);
+                const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+                return blob || file;
+            } catch (e) { return file; }
+        }
+
+        // محصول از قبل ذخیره شده؛ اگر عکس نشد، فقط پیام می‌دهیم
+        async function applyProductImage(id, file, del) {
+            try {
+                if (file) {
+                    const fd = new FormData();
+                    fd.append('image', await shrinkProductImage(file), 'product.jpg');
+                    await api.upload(`/products/${id}/image`, fd);
+                } else if (del) {
+                    await api.delete(`/products/${id}/image`);
+                }
+            } catch (err) {
+                UI.toast('محصول ذخیره شد ولی عکس ثبت نشد: ' + (err && err.status === 422 ? firstError(err) : ((err && err.message) || 'خطا')), 'err');
+            }
+        }
+
+
 
         async function toggleProduct(id, currentlyActive) {
             try {
