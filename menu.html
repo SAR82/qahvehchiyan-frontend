@@ -8,16 +8,44 @@
     <link rel="stylesheet" href="css/style.css">
     <meta name="theme-color" content="#1C1410">
     <style>
-        .mn-img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
-        .item-row .name { flex: 1; }
+        body.pub { padding: 0; }
+        .mn-hero { background: linear-gradient(160deg, #1C1410 0%, #3D2E22 100%); color: #FAF7F2; text-align: center; padding: 34px 16px 26px; }
+        .mn-hero h1 { margin: 0 0 6px; font-size: 28px; font-weight: 800; color: #FAF7F2; }
+        .mn-hero p { margin: 0; font-size: 13px; color: #D9C7A8; }
+        .mn-hero .mn-line { width: 56px; height: 3px; background: #B08856; border-radius: 3px; margin: 12px auto 10px; }
+        .mn-wrap { max-width: 760px; margin: 0 auto; padding: 0 14px 40px; }
+        .mn-search { margin: 14px 0 0; }
+        .mn-search input { width: 100%; box-sizing: border-box; margin: 0; }
+        .mn-nav { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+        .mn-nav::-webkit-scrollbar { display: none; }
+        .mn-chip { flex: none; width: auto; margin: 0; border: 1px solid var(--line); background: #fff; color: var(--espresso-light); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+        .mn-chip.on { background: var(--espresso); border-color: var(--espresso); color: #FAF7F2; }
+        .mn-sec { padding-top: 22px; scroll-margin-top: 56px; }
+        .mn-sec h2 { margin: 0 0 12px; font-size: 18px; font-weight: 800; color: var(--espresso); display: flex; align-items: center; gap: 10px; }
+        .mn-sec h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+        .mn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        @media (min-width: 600px) { .mn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        .mn-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+        .mn-ph { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: var(--paper-dim); }
+        .mn-ph.none { display: flex; align-items: center; justify-content: center; font-size: 38px; color: var(--brass); }
+        .mn-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+        .mn-name { font-size: 14px; font-weight: 700; color: var(--espresso); line-height: 1.6; }
+        .mn-ing { font-size: 12px; color: #8a8076; line-height: 1.7; }
+        .mn-price { margin-top: auto; padding-top: 6px; font-size: 15px; font-weight: 800; color: var(--brass-dark); }
+        .mn-price small { font-size: 11px; font-weight: 400; color: #8a8076; margin-right: 3px; }
     </style>
 </head>
 <body class="pub">
-    <main class="pub-narrow">
-        <h1 id="cafeName" style="text-align:center; font-size:26px; font-weight:800; margin:8px 0 4px;">منوی کافه</h1>
-        <p id="menuHint" class="pub-hint" style="text-align:center; margin-bottom:20px;">قیمت‌ها به تومان است.</p>
-        <input type="text" id="menuSearch" placeholder="جستجو در منو…" autocomplete="off" hidden>
-        <div id="menuContent"><p style="text-align:center;">در حال بارگذاری...</p></div>
+    <header class="mn-hero">
+        <h1 id="cafeName">منوی کافه</h1>
+        <div class="mn-line"></div>
+        <!--<p id="menuHint">قیمت‌ها به تومان است</p>-->
+    </header>
+
+    <main class="mn-wrap">
+        <div class="mn-search"><input type="text" id="menuSearch" placeholder="جستجو در منو…" autocomplete="off" hidden></div>
+        <nav class="mn-nav" id="menuNav" hidden></nav>
+        <div id="menuContent"><p style="text-align:center; padding-top:20px;">در حال بارگذاری...</p></div>
     </main>
 
     <script src="js/api.js"></script>
@@ -50,18 +78,56 @@
         function renderMenu() {
             const q = $('menuSearch').value.trim();
             const box = $('menuContent');
+            const nav = $('menuNav');
             const categories = Object.keys(menu);
-            if (categories.length === 0) { box.innerHTML = UI.stateEmpty('محصولی در منو ثبت نشده است', ''); return; }
+            if (categories.length === 0) { nav.hidden = true; box.innerHTML = UI.stateEmpty('محصولی در منو ثبت نشده است', ''); return; }
 
             const sections = categories
                 .map(name => [name, menu[name].filter(p => !q || p.name.includes(q))])
                 .filter(([, items]) => items.length > 0);
-            if (sections.length === 0) { box.innerHTML = UI.stateEmpty('موردی با این جستجو پیدا نشد', ''); return; }
+            if (sections.length === 0) { nav.hidden = true; box.innerHTML = UI.stateEmpty('موردی با این جستجو پیدا نشد', ''); return; }
 
-            box.innerHTML = sections.map(([name, items]) => html`<section class="ui-card">
-                <div class="ui-card-hd"><h2>${name}</h2></div>
-                ${items.map(p => html`<div class="item-row">${p.image_url ? html`<img class="mn-img" src="${p.image_url}" alt="" loading="lazy">` : ''}<span class="name">${p.name}</span><span class="price">${Number(p.price).toLocaleString()} تومان</span></div>`)}
+            nav.hidden = false;
+            nav.innerHTML = sections.map(([name], i) => html`<button type="button" class="mn-chip${i === 0 ? ' on' : ''}" data-sec="mn-s${i}">${name}</button>`).join('');
+
+            box.innerHTML = sections.map(([name, items], i) => html`<section class="mn-sec" id="mn-s${i}">
+                <h2>${name}</h2>
+                <div class="mn-grid">${items.map(p => html`<article class="mn-card">
+                    ${p.image_url ? html`<img class="mn-ph" src="${p.image_url}" alt="${p.name}" loading="lazy">` : html`<div class="mn-ph none" aria-hidden="true">☕</div>`}
+                    <div class="mn-body">
+                        <div class="mn-name">${p.name}</div>
+                        ${p.menu_ingredients && p.menu_ingredients.length ? html`<div class="mn-ing">${p.menu_ingredients.join('، ')}</div>` : ''}
+                        <div class="mn-price">${Number(p.price).toLocaleString('fa-IR')}<small>تومان</small></div>
+                    </div>
+                </article>`)}</div>
             </section>`).join('');
+            watchSections();
+        }
+
+        // کلیک روی چیپ: اسکرول به بخش
+        $('menuNav').addEventListener('click', e => {
+            const b = e.target.closest('.mn-chip');
+            if (!b) return;
+            const el = $(b.dataset.sec);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        // چیپِ بخشِ در حال دیدن را فعال کن
+        let observer = null;
+        function watchSections() {
+            if (observer) observer.disconnect();
+            if (!('IntersectionObserver' in window)) return;
+            observer = new IntersectionObserver(entries => {
+                entries.forEach(en => {
+                    if (!en.isIntersecting) return;
+                    document.querySelectorAll('.mn-chip').forEach(c => {
+                        const on = c.dataset.sec === en.target.id;
+                        c.classList.toggle('on', on);
+                        if (on) c.scrollIntoView({ block: 'nearest', inline: 'center' });
+                    });
+                });
+            }, { rootMargin: '-20% 0px -70% 0px' });
+            document.querySelectorAll('.mn-sec').forEach(s => observer.observe(s));
         }
 
         $('menuSearch').addEventListener('input', renderMenu);

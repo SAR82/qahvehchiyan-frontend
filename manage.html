@@ -389,13 +389,14 @@
             }
             const sw = (on, act, id, label) => html`<button type="button" class="pr-sw" role="switch" aria-checked="${!!on}" aria-label="${label}" data-need="product.write" data-act="${act}" data-id="${id}"></button>`;
             box.innerHTML = html`<table class="ui-table">
-                <thead><tr><th>نام</th><th>دسته</th><th>قیمت (تومان)</th><th>فعال</th><th>مشمول تخفیف</th><th>عملیات</th></tr></thead>
+                <thead><tr><th>نام</th><th>دسته</th><th>قیمت (تومان)</th><th>فعال</th><th>در منو</th><th>مشمول تخفیف</th><th>عملیات</th></tr></thead>
                 <tbody>${list.map(p => html`
                     <tr>
                         <td class="pr-name">${p.image_url ? html`<img class="pr-img-s" src="${p.image_url}" alt="" loading="lazy">` : ''}<b>${p.name}</b>${p.is_active ? '' : html`<small class="ui-badge ui-pending">غیرفعال</small>`}${p.is_tax_exempt ? html`<small class="ui-badge ui-ok">معاف از مالیات</small>` : ''}</td>
                         <td>${categoryOf(p) || '—'}</td>
                         <td class="ui-num">${money(p.price)}</td>
                         <td>${sw(p.is_active, 'toggle-active', p.id, 'فعال')}</td>
+                        <td>${sw(p.show_in_menu, 'toggle-menu', p.id, 'نمایش در منو')}</td>
                         <td>${sw(p.is_discountable, 'toggle-disc', p.id, 'مشمول تخفیف')}</td>
                         <td>
                             <button type="button" class="ui-btn ui-outline ui-sm" data-need="product.write" data-act="edit-product" data-id="${p.id}">ویرایش</button>
@@ -403,7 +404,7 @@
                             <button type="button" class="ui-btn ui-danger ui-sm" data-need="product.write" data-act="delete-product" data-id="${p.id}">حذف</button>
                         </td>
                     </tr>
-                    <tr class="pr-recipe-row" id="recipe-row-${p.id}" hidden><td colspan="6"><div id="recipe-${p.id}"></div></td></tr>`)}
+                    <tr class="pr-recipe-row" id="recipe-row-${p.id}" hidden><td colspan="7"><div id="recipe-${p.id}"></div></td></tr>`)}
                 </tbody></table>`;
             UI.applyPermissions(box);
         }
@@ -420,6 +421,8 @@
             switch (t.dataset.act) {
                 case 'toggle-active': return toggleProduct(id, !!(p && p.is_active));
                 case 'toggle-disc': return toggleDiscountable(id, !!(p && p.is_discountable));
+                case 'toggle-menu': return toggleMenuFlag(id, !!(p && p.show_in_menu));
+                case 'recipe-menu': return toggleRecipeMenu(Number(t.dataset.pid), Number(t.dataset.rid), t.dataset.on === '1', t.dataset.qty);
                 case 'edit-product': return p && openProductForm(p);
                 case 'delete-product': return deleteProduct(id);
                 case 'recipe': return toggleRecipe(id);
@@ -442,11 +445,16 @@
                     ? html`<p class="cs-hint" style="margin-bottom:10px;">وضعیت مالیات: <b>${product.is_tax_exempt ? 'معاف از مالیات' : 'مشمول مالیات'}</b> (پس از ساخت قابل تغییر نیست)</p>`
                     : html`<label class="pr-check"><input type="checkbox" id="pfTax"> معاف از مالیات</label>`}
                 <label class="pr-check"><input type="checkbox" id="pfDisc" ${!isEdit || product.is_discountable ? raw('checked') : ''}> مشمول کد تخفیف</label>
+                <label class="pr-check"><input type="checkbox" id="pfMenu" ${!isEdit || product.show_in_menu !== false ? raw('checked') : ''}> نمایش در منوی عمومی</label>
                 <label for="pfImg">عکس محصول (اختیاری)</label>
                 ${isEdit && product.image_url
                     ? html`<img id="pfImgPrev" class="pr-thumb" src="${product.image_url}" alt="">`
                     : html`<img id="pfImgPrev" class="pr-thumb" alt="" hidden>`}
                 <input type="file" id="pfImg" accept="image/jpeg,image/png,image/webp" style="margin-bottom:10px;">
+                <p class="cs-hint" style="margin:-4px 0 10px;">
+                    بهتر است عکس واضح، با نور خوب و پس‌زمینه‌ی ساده باشد؛ ترجیحاً مربعی (یا ۴:۳) و حداقل ۶۰۰×۶۰۰ پیکسل.<br>
+                    و حداکثر ۵ مگابایت.
+                </p>
                 ${isEdit && product.image_url ? html`<label class="pr-check"><input type="checkbox" id="pfImgDel"> حذف عکس فعلی</label>` : ''}
             </div>`;
             const dlg = UI.dialog({
@@ -463,8 +471,7 @@
                             const price = q('#pfPrice').value;
                             const category_id = q('#pfCat').value;
                             if (!name || price === '') { UI.toast('نام و قیمت الزامی است.', 'err'); return false; }
-                            const payload = { name, price: Number(price), is_discountable: q('#pfDisc').checked };
-                            const imgFile = q('#pfImg').files[0] || null;
+                            const payload = { name, price: Number(price), is_discountable: q('#pfDisc').checked, show_in_menu: q('#pfMenu').checked };                            const imgFile = q('#pfImg').files[0] || null;
                             const imgDel = !!(q('#pfImgDel') && q('#pfImgDel').checked);
                             if (imgFile && imgFile.size > 5 * 1024 * 1024) { UI.toast('حجم عکس بیش از ۲۰ مگابایت است.', 'err'); return false; }
                             if (!isEdit) payload.is_tax_exempt = q('#pfTax').checked;
@@ -547,6 +554,22 @@
             } catch (err) { UI.apiError(err); }
         }
 
+        async function toggleMenuFlag(id, current) {
+            try {
+                await api.put(`/products/${id}`, { show_in_menu: !current });
+                loadProducts();
+            } catch (err) { UI.apiError(err); }
+        }
+
+        async function toggleRecipeMenu(productId, ingredientId, currentlyOn, qty) {
+            try {
+                await api.post(`/products/${productId}/ingredients`, {
+                    ingredient_id: ingredientId, quantity_required: Number(qty), show_in_menu: !currentlyOn,
+                });
+                renderRecipe(productId, await api.get(`/products/${productId}/ingredients`));
+            } catch (err) { UI.apiError(err); }
+        }
+
         async function deleteProduct(id) {
             const product = products.find(p => p.id === id);
             const name = product ? product.name : 'این محصول';
@@ -605,6 +628,9 @@ function renderRecipe(productId, recipe) {
                         <span style="display:flex; align-items:center; gap:8px;">
                             ${costCell(r)}
                             <span class="price" style="font-size:13px;">${r.quantity_required} ${r.ingredient.unit}</span>
+                            <label class="pr-check" style="margin:0;" title="نام این ماده زیر محصول در منوی عمومی نمایش داده شود">
+                                <input type="checkbox" ${r.show_in_menu ? raw('checked') : ''} data-need="product.write" data-act="recipe-menu" data-pid="${productId}" data-rid="${r.ingredient_id}" data-qty="${r.quantity_required}" data-on="${r.show_in_menu ? 1 : 0}"> در منو
+                            </label>
                             <button type="button" class="ui-btn ui-danger ui-sm" data-need="product.write" data-act="recipe-del" data-pid="${productId}" data-rid="${r.id}">حذف</button>
                         </span>
                     </div>`);
