@@ -225,12 +225,17 @@
                 <div id="lowStockReport" class="ui-table-wrap"></div>
             </div>
         </div>
+        
+        <!-- تب دستیار هوشمند -->
+        <div id="tab-ai" class="tab-content" style="display:none;"></div>
     </div>
+
 
     <script src="js/api.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/jalali.js"></script>
+    <script src="js/manage-ai.js"></script>
     <script src="js/manage-charts.js"></script>
 
     <script>
@@ -248,6 +253,7 @@
             inventory: { label: 'انبار',    perm: 'inventory.read' },
             finance:   { label: 'حسابداری', perm: 'finance.read' },
             reports:   { label: 'گزارش‌ها', perm: 'report.read' },
+            ai:        { label: 'دستیار هوشمند', perm: 'finance.write' },            
         };
         const allowedTabs = () => Object.keys(TABS).filter(k => UI.can(TABS[k].perm));
 
@@ -263,6 +269,7 @@
             if (tab === 'inventory') loadInventory();
             if (tab === 'finance') showFinSection(finSection);
             if (tab === 'tables') loadTables();
+            if (tab === 'ai') loadAiTab();            
         }
 
         function renderPageActions(tab) {
@@ -1377,7 +1384,7 @@ function openUserEdit(u) {
                     <tbody>${list.map(t => html`<tr>
                         <td>${formatJalali(t.occurred_at, false)}</td>
                         <td>${(t.category && t.category.name) || '-'}</td>
-                        <td style="white-space:normal;">${t.description || '—'}</td>
+                        <td style="white-space:normal;">${t.description || '—'}${t.vendor ? html`<small class="cs-hint" style="display:block;">از: ${t.vendor}${t.no_invoice ? ' · بدون فاکتور' : (t.invoice_number ? ' · فاکتور ' + t.invoice_number : '')}</small>` : ''}</td>
                         <td><span class="ui-badge ${t.type === 'income' ? 'ui-ok' : 'ui-bad'}">${t.type === 'income' ? 'درآمد' : 'هزینه'}</span></td>
                         <td class="ui-num">${money(t.amount)}</td>
                         <td>
@@ -1443,7 +1450,9 @@ function openUserEdit(u) {
             } else if (d.source_type === 'manual') {
                 extra = html`<hr style="margin:10px 0;">
                     ${row('تاریخ ثبت‌شده', formatJalali(d.occurred_at, false))}
-                    ${d.description ? row('توضیح', d.description) : ''}`;
+                    ${d.description ? row('توضیح', d.description) : ''}
+                    ${d.vendor ? row('از کجا (فروشنده)', d.vendor) : ''}
+                    ${d.no_invoice ? row('فاکتور', 'بدون فاکتور') : (d.invoice_number ? row('شماره فاکتور', d.invoice_number) : '')}`;
             }
             return html`${row('دسته‌بندی', `${d.category} (${typeLabel})`)}
                 ${row('مبلغ', money(d.amount) + ' تومان')}
@@ -1461,8 +1470,16 @@ function openUserEdit(u) {
                     <label for="ftCatSel">دسته‌بندی</label>
                     <select id="ftCatSel"><option value="">در حال بارگذاری…</option></select>
                     <input type="text" id="ftCat" autocomplete="off" placeholder="نام دسته را وارد کنید (از این به بعد در لیست می‌آید)" maxlength="255" hidden>
+                    <div id="ftExpenseOnly">
+                        <label for="ftVendor">از کجا (فروشنده)</label>
+                        <input type="text" id="ftVendor" autocomplete="off" maxlength="150" placeholder="مثلاً: لبنیات صبح">
+                        <label for="ftInvoice">شماره فاکتور</label>
+                        <input type="text" id="ftInvoice" autocomplete="off" maxlength="60" dir="ltr" inputmode="numeric">
+                        <label class="pr-check"><input type="checkbox" id="ftNoInvoice"> بدون فاکتور</label>
+                    </div>
                     <label for="ftAmount">مبلغ (تومان)</label>
                     <input type="number" id="ftAmount" min="0" step="any">
+                    <div id="ftAmountWords" class="cs-hint" style="margin:-6px 0 10px; font-weight:700;"></div>
                     <label for="ftDesc">توضیح (اختیاری)</label>
                     <input type="text" id="ftDesc" autocomplete="off">
                     <label for="ftDate">تاریخ (اختیاری، پیش‌فرض امروز)</label>
@@ -1479,7 +1496,20 @@ function openUserEdit(u) {
                             const category_name = picked === NEW ? q('#ftCat').value.trim() : picked;
                             const amount = q('#ftAmount').value;
                             if (!category_name || amount === '') { UI.toast('دسته‌بندی و مبلغ الزامی است.', 'err'); return false; }
+                            const isExpense = q('#ftType').value === 'expense';
+                            const vendor = q('#ftVendor').value.trim();
+                            const invoice = q('#ftInvoice').value.trim();
+                            const noInv = q('#ftNoInvoice').checked;
+                            if (isExpense) {
+                                if (!vendor) { UI.toast('«از کجا (فروشنده)» الزامی است.', 'err'); q('#ftVendor').focus(); return false; }
+                                if (!noInv && !invoice) { UI.toast('شماره‌ی فاکتور را بنویس یا «بدون فاکتور» را تیک بزن.', 'err'); q('#ftInvoice').focus(); return false; }
+                            }
                             const payload = { type: q('#ftType').value, category_name, amount: Number(amount) };
+                            if (isExpense) {
+                                payload.vendor = vendor;
+                                payload.no_invoice = noInv;
+                                if (!noInv) payload.invoice_number = invoice;
+                            }
                             const description = q('#ftDesc').value.trim();
                             if (description) payload.description = description;
                             if (q('#ftDate').value) {
@@ -1535,6 +1565,25 @@ function openUserEdit(u) {
             sel.addEventListener('change', syncText);
             typeSel.addEventListener('change', loadCategories);
             loadCategories();
+
+            const expBox = dlg.body.querySelector('#ftExpenseOnly');
+            const invEl = dlg.body.querySelector('#ftInvoice');
+            const noInvEl = dlg.body.querySelector('#ftNoInvoice');
+            const syncExpense = () => { expBox.hidden = typeSel.value !== 'expense'; };
+            const syncInvoice = () => { invEl.disabled = noInvEl.checked; if (noInvEl.checked) invEl.value = ''; };
+            typeSel.addEventListener('change', syncExpense);
+            noInvEl.addEventListener('change', syncInvoice);
+            syncExpense();
+
+            // نمایش مبلغ با جداکننده (برای جلوگیری از اشتباه در تعداد صفر)
+            const amtEl = dlg.body.querySelector('#ftAmount');
+            const amtShow = dlg.body.querySelector('#ftAmountWords');
+            const showAmt = () => {
+                const v = Number(amtEl.value);
+                amtShow.textContent = v > 0 ? `${v.toLocaleString('fa-IR')} تومان` : '';
+            };
+            amtEl.addEventListener('input', showAmt);
+
         }
 
         // ----- سود و زیان -----
