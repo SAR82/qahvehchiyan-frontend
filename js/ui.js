@@ -146,6 +146,7 @@
         { group: 'مدیریت',  label: 'حسابداری', page: 'manage.html', key: 'finance',   perm: 'finance.read' },
         { group: 'مدیریت',  label: 'گزارش‌ها', page: 'manage.html', key: 'reports',   perm: 'report.read' },
         { group: 'مدیریت',  label: 'کارمندان', page: 'manage.html', key: 'users',     perm: 'users.read' },
+        { group: 'مدیریت',  label: 'منو', page: 'manage.html', key: 'menu', perm: 'product.write' },
         { group: 'مدیریت',  label: 'دستیار هوشمند', page: 'manage.html', key: 'ai', perm: 'finance.write' },
         { group: 'حساب',    label: 'اشتراک',   page: 'subscribe.html', ownerOnly: true },
     ];

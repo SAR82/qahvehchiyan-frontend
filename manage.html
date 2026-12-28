@@ -225,7 +225,10 @@
                 <div id="lowStockReport" class="ui-table-wrap"></div>
             </div>
         </div>
-        
+
+        <!-- تب منو -->
+        <div id="tab-menu" class="tab-content" style="display:none;"></div>
+
         <!-- تب دستیار هوشمند -->
         <div id="tab-ai" class="tab-content" style="display:none;"></div>
     </div>
@@ -235,7 +238,10 @@
     <script src="js/auth.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/jalali.js"></script>
+    <script src="js/money-input.js"></script>
+    <script src="js/manage-tx-edit.js"></script>
     <script src="js/manage-ai.js"></script>
+    <script src="js/manage-menu.js"></script>       
     <script src="js/manage-charts.js"></script>
 
     <script>
@@ -253,6 +259,7 @@
             inventory: { label: 'انبار',    perm: 'inventory.read' },
             finance:   { label: 'حسابداری', perm: 'finance.read' },
             reports:   { label: 'گزارش‌ها', perm: 'report.read' },
+            menu:      { label: 'منو',      perm: 'product.write' },
             ai:        { label: 'دستیار هوشمند', perm: 'finance.write' },            
         };
         const allowedTabs = () => Object.keys(TABS).filter(k => UI.can(TABS[k].perm));
@@ -269,7 +276,8 @@
             if (tab === 'inventory') loadInventory();
             if (tab === 'finance') showFinSection(finSection);
             if (tab === 'tables') loadTables();
-            if (tab === 'ai') loadAiTab();            
+            if (tab === 'ai') loadAiTab();    
+            if (tab === 'menu') loadMenuTab();        
         }
 
         function renderPageActions(tab) {
@@ -445,7 +453,7 @@
                 <label for="pfName">نام محصول</label>
                 <input type="text" id="pfName" value="${isEdit ? product.name : ''}" autocomplete="off">
                 <label for="pfPrice">قیمت (تومان)</label>
-                <input type="number" id="pfPrice" value="${isEdit ? Number(product.price) : ''}">
+                <input type="text" data-money id="pfPrice" dir="ltr" value="${isEdit ? Number(product.price) : ''}">
                 <label for="pfCat">دسته‌بندی</label>
                 <select id="pfCat"><option value="">بدون دسته‌بندی</option>${catOptions}</select>
                 ${isEdit
@@ -475,7 +483,7 @@
                             if (savingProduct) return false;
                             const q = sel => dlg.body.querySelector(sel);
                             const name = q('#pfName').value.trim();
-                            const price = q('#pfPrice').value;
+                            const price = moneyValue(q('#pfPrice'));
                             const category_id = q('#pfCat').value;
                             if (!name || price === '') { UI.toast('نام و قیمت الزامی است.', 'err'); return false; }
                             const payload = { name, price: Number(price), is_discountable: q('#pfDisc').checked, show_in_menu: q('#pfMenu').checked };                            const imgFile = q('#pfImg').files[0] || null;
@@ -1211,7 +1219,7 @@ function openUserEdit(u) {
                 <input type="number" id="tfQty" min="0" step="any" placeholder="عدد مثبت وارد کنید">
                 <div id="tfPreview" class="cs-hint" style="margin:-4px 0 12px;"></div>
                 <div id="tfPurchase">
-                    <label for="tfCost">قیمت کل فاکتور (تومان)</label><input type="number" id="tfCost" min="0" step="any">
+                    <label for="tfCost">قیمت کل فاکتور (تومان)</label><input type="text" data-money id="tfCost" dir="ltr">
                     <div id="tfUnitCost" class="cs-hint" style="margin:-8px 0 12px;"></div>
                     <label for="tfSupplier">نام تامین‌کننده</label><input type="text" id="tfSupplier" autocomplete="off">
                     <label for="tfRef">شماره فاکتور</label><input type="text" id="tfRef" autocomplete="off">
@@ -1235,7 +1243,7 @@ function openUserEdit(u) {
                             if (!(qty > 0)) { UI.toast('مقدار باید عددی بزرگ‌تر از صفر باشد.', 'err'); return false; }
                             const payload = { item_id: item.id, type, quantity: qty };
                             if (type === 'purchase') {
-                                const cost = q('#tfCost').value, supplier = q('#tfSupplier').value.trim(), ref = q('#tfRef').value.trim();
+                                const cost = String(moneyValue(q('#tfCost'))), supplier = q('#tfSupplier').value.trim(), ref = q('#tfRef').value.trim();
                                 if (cost === '') { UI.toast('قیمت کل فاکتور الزامی است.', 'err'); return false; }
                                 if (!supplier) { UI.toast('نام تامین‌کننده الزامی است.', 'err'); return false; }
                                 if (!ref) { UI.toast('شماره فاکتور الزامی است.', 'err'); return false; }
@@ -1283,7 +1291,7 @@ function openUserEdit(u) {
                 q('#tfPurchase').hidden = type !== 'purchase';
                 q('#tfUnit').textContent = item ? `(${item.unit})` : '';
                 const qty = Number(q('#tfQty').value);
-                const total = q('#tfCost').value;
+                const total = String(moneyValue(q('#tfCost')));
                 q('#tfUnitCost').textContent = (type === 'purchase' && item && qty > 0 && total !== '')
                     ? `قیمت هر واحد (محاسبه‌شده): ${money(Number(total) / qty)} تومان برای هر ${item.unit}` : '';
                 const prev = q('#tfPreview');
@@ -1311,7 +1319,7 @@ function openUserEdit(u) {
                 dlg.body.innerHTML = list.length === 0
                     ? UI.stateEmpty('تراکنشی ثبت نشده', 'بعد از ثبت اولین تراکنش، تاریخچه اینجا نمایش داده می‌شود.')
                     : html`<div class="ui-table-wrap"><table class="ui-table">
-                        <thead><tr><th>تاریخ</th><th>نوع</th><th>مقدار</th><th>قیمت واحد</th><th>تامین‌کننده</th><th>شماره فاکتور</th><th>توضیح</th></tr></thead>
+                        <thead><tr><th>تاریخ</th><th>نوع</th><th>مقدار</th><th>قیمت واحد</th><th>تامین‌کننده</th><th>شماره فاکتور</th><th>توضیح</th><th></th></tr></thead>
                         <tbody>${list.map(t => html`<tr>
                             <td>${formatJalali(t.created_at, true)}</td>
                             <td>${TX_LABELS[t.type] || t.type}${t.is_flagged ? html` <span class="ui-badge ui-bad">منفی</span>` : ''}</td>
@@ -1319,7 +1327,8 @@ function openUserEdit(u) {
                             <td>${t.unit_cost ? money(t.unit_cost) : '—'}</td>
                             <td>${t.supplier || '—'}</td>
                             <td>${t.reference_number || '—'}</td>
-                            <td style="white-space:normal;">${t.note || '—'}</td></tr>`)}</tbody></table></div>
+                            <td style="white-space:normal;">${t.note || '—'}</td>
+                            <td>${!t.reference_order_id && t.type !== 'sale_deduction' && UI.can('finance.write') ? html`<button type="button" class="ui-btn ui-outline ui-sm" data-inv-edit="${t.id}">ویرایش</button>` : ''}</td></tr>`)}</tbody></table></div>
                         ${all.length > 50 ? html`<p class="cs-hint" style="margin-top:8px;">۵۰ تراکنش آخر از ${all.length} تراکنش نمایش داده شد.</p>` : ''}`;
             } catch (err) {
                 dlg.body.innerHTML = UI.stateError(err.message);
@@ -1389,6 +1398,7 @@ function openUserEdit(u) {
                         <td class="ui-num">${money(t.amount)}</td>
                         <td>
                             <button type="button" class="ui-btn ui-outline ui-sm" data-act="fin-detail" data-id="${t.id}">جزییات</button>
+                            ${['manual', 'inventory_transaction'].includes(t.source_type) ? html`<button type="button" class="ui-btn ui-outline ui-sm" data-need="finance.write" data-fin-edit="${t.id}" data-src="${t.source_type}" data-sid="${t.source_id}">ویرایش</button>` : ''}
                             ${t.source_type === 'manual' ? html`<button type="button" class="ui-btn ui-danger ui-sm" data-need="finance.write" data-act="fin-del" data-id="${t.id}">حذف</button>` : ''}
                         </td></tr>`)}</tbody></table>`;
                 UI.applyPermissions(box);
@@ -1478,8 +1488,7 @@ function openUserEdit(u) {
                         <label class="pr-check"><input type="checkbox" id="ftNoInvoice"> بدون فاکتور</label>
                     </div>
                     <label for="ftAmount">مبلغ (تومان)</label>
-                    <input type="number" id="ftAmount" min="0" step="any">
-                    <div id="ftAmountWords" class="cs-hint" style="margin:-6px 0 10px; font-weight:700;"></div>
+                    <input type="text" data-money id="ftAmount" dir="ltr">
                     <label for="ftDesc">توضیح (اختیاری)</label>
                     <input type="text" id="ftDesc" autocomplete="off">
                     <label for="ftDate">تاریخ (اختیاری، پیش‌فرض امروز)</label>
@@ -1494,7 +1503,7 @@ function openUserEdit(u) {
                             const q = sel => dlg.body.querySelector(sel);
                             const picked = q('#ftCatSel').value;
                             const category_name = picked === NEW ? q('#ftCat').value.trim() : picked;
-                            const amount = q('#ftAmount').value;
+                            const amount = String(moneyValue(q('#ftAmount')));
                             if (!category_name || amount === '') { UI.toast('دسته‌بندی و مبلغ الزامی است.', 'err'); return false; }
                             const isExpense = q('#ftType').value === 'expense';
                             const vendor = q('#ftVendor').value.trim();
@@ -1575,14 +1584,6 @@ function openUserEdit(u) {
             noInvEl.addEventListener('change', syncInvoice);
             syncExpense();
 
-            // نمایش مبلغ با جداکننده (برای جلوگیری از اشتباه در تعداد صفر)
-            const amtEl = dlg.body.querySelector('#ftAmount');
-            const amtShow = dlg.body.querySelector('#ftAmountWords');
-            const showAmt = () => {
-                const v = Number(amtEl.value);
-                amtShow.textContent = v > 0 ? `${v.toLocaleString('fa-IR')} تومان` : '';
-            };
-            amtEl.addEventListener('input', showAmt);
 
         }
 
