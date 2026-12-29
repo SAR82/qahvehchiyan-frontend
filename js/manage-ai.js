@@ -46,13 +46,28 @@
         $('aiInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
     }
 
+    // پاسخ دستیار: نشانه‌های markdown مرتب می‌شوند (فقط با textContent، بدون HTML)
+    function fill(el, text) {
+        const clean = String(text)
+            .replace(/^[ \t]*#{1,6}[ \t]*(.+)$/gm, '**$1**')
+            .replace(/^([ \t]*)[-*][ \t]+/gm, '$1• ')
+            .replace(/\*\*\*\*/g, '**')
+            .replace(/\n{3,}/g, '\n\n');
+        clean.split(/\*\*([^*\n]+)\*\*/).forEach((part, i) => {
+            const node = document.createElement(i % 2 ? 'b' : 'span');
+            node.textContent = part;
+            el.appendChild(node);
+        });
+    }
+
     function addMsg(role, text) {
         const box = $('aiMsgs');
         const mine = role === 'user';
         const el = document.createElement('div');
         el.style.cssText = `align-self:${mine ? 'flex-start' : 'flex-end'}; max-width:88%; padding:8px 12px; border-radius:12px; font-size:13px; line-height:1.8; white-space:pre-wrap; ` +
             (mine ? 'background:var(--ui-surface-2,#f1ead9);' : 'background:#fff; border:1px solid var(--ui-border,#d8cdb8);');
-        el.textContent = text;
+        if (mine) el.textContent = text;
+        else fill(el, text);
         box.appendChild(el);
         box.scrollTop = box.scrollHeight;
     }
@@ -178,7 +193,11 @@
         const g = f => { const el = card.querySelector(`[data-f="${f}"]`); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : undefined; };
         const out = { kind: g('kind') || draft.kind };
         ['category_name', 'description', 'vendor', 'invoice_number', 'note', 'inv_type'].forEach(f => { const v = g(f); if (v) out[f] = v; });
-        ['amount', 'quantity', 'total_price', 'item_id'].forEach(f => { const v = g(f); if (v) out[f] = Number(en(v)); });
+        ['amount', 'quantity', 'total_price', 'item_id'].forEach(f => { const v = g(f); if (v && v !== 'new') out[f] = Number(en(v)); });
+        if (g('item_id') === 'new') {
+            out.new_item = { name: g('new_item_name'), unit: g('new_item_unit'), threshold: g('new_item_threshold') };
+            out.new_item_name = out.new_item.name; out.new_item_unit = out.new_item.unit;
+        }
         if (g('no_invoice')) out.no_invoice = true;
         const d = g('occurred_at');
         if (d) { const iso = jalaliInputToGregorianISO(d); if (iso) out.occurred_at = iso; }
@@ -248,7 +267,12 @@
             const it = items.find(i => i.id === draft.item_id);
             body = html`
                 <label>نوع تراکنش انبار</label><select data-f="inv_type">${typeOpts}</select>
-                <label>کالا</label><select data-f="item_id"${raw(miss('item_id'))}><option value="">انتخاب کالا…</option>${itemOpts}</select>
+                <label>کالا</label><select data-f="item_id"${raw(miss('item_id'))}><option value="">انتخاب کالا…</option><option value="new" ${draft.new_item && !draft.item_id ? raw('selected') : ''}>➕ کالای جدید</option>${itemOpts}</select>
+                <div data-newitem hidden>
+                    <label>نام کالای جدید</label><input type="text" data-f="new_item_name" maxlength="255" value="${(draft.new_item && draft.new_item.name) || ''}">
+                    <label>واحد</label><input type="text" data-f="new_item_unit" maxlength="50" placeholder="گرم، عدد، میلی‌لیتر" value="${(draft.new_item && draft.new_item.unit) || ''}"${raw(miss('new_item_unit'))}>
+                    <label>آستانه‌ی هشدار کمبود</label><input type="text" inputmode="decimal" data-f="new_item_threshold" dir="ltr" value="${(draft.new_item && draft.new_item.threshold) || 0}">
+                </div>
                 <label>مقدار <span data-unit>${it ? '(' + it.unit + ')' : ''}</span></label>
                 <input type="text" inputmode="decimal" data-f="quantity" dir="ltr" value="${draft.quantity == null ? '' : draft.quantity}"${raw(miss('quantity'))}>
                 <div data-purchase>
@@ -314,11 +338,19 @@
             typeSel.addEventListener('change', sync); sync();
         }
         const itemSel = f('item_id');
-        if (itemSel) itemSel.addEventListener('change', () => {
-            const it = items.find(i => String(i.id) === itemSel.value);
-            box.querySelector('[data-unit]').textContent = it ? `(${it.unit})` : '';
-            showNums();
-        });
+        if (itemSel) {
+            const sync = () => {
+                const isNew = itemSel.value === 'new';
+                box.querySelector('[data-newitem]').hidden = !isNew;
+                const it = items.find(i => String(i.id) === itemSel.value);
+                const unit = isNew ? f('new_item_unit').value.trim() : (it ? it.unit : '');
+                box.querySelector('[data-unit]').textContent = unit ? `(${unit})` : '';
+                showNums();
+            };
+            itemSel.addEventListener('change', sync);
+            f('new_item_unit').addEventListener('input', sync);
+            sync();
+        }
 
         $('aiDiscard').addEventListener('click', () => { draft = null; missing = []; renderDraft(); });
         $('aiSave').addEventListener('click', save);
@@ -332,11 +364,20 @@
         const btn = $('aiSave');
         if (btn.disabled) return;
 
-        let url, payload;
+        let url, payload, newItem = null;
         if (k === 'inventory') {
             const type = g('inv_type');
-            const item_id = Number(g('item_id')), quantity = Number(en(g('quantity')));
-            if (!item_id) return bad('کالا را انتخاب کن.', 'item_id');
+            const isNew = g('item_id') === 'new';
+            let item_id = isNew ? 0 : Number(g('item_id'));
+            const quantity = Number(en(g('quantity')));
+            if (!isNew && !item_id) return bad('کالا را انتخاب کن.', 'item_id');
+            if (isNew) {
+                const name = g('new_item_name'), unit = g('new_item_unit'), thr = Number(en(g('new_item_threshold') || '0'));
+                if (!name) return bad('نام کالای جدید الزامی است.', 'new_item_name');
+                if (!unit) return bad('واحد کالای جدید الزامی است.', 'new_item_unit');
+                if (!(thr >= 0)) return bad('آستانه‌ی هشدار نامعتبر است.', 'new_item_threshold');
+                newItem = { name, unit, low_stock_threshold: thr };
+            }
             if (!(quantity > 0) && !(type === 'adjustment' && quantity === 0)) return bad('مقدار باید عددی بزرگ‌تر از صفر باشد.', 'quantity');
             payload = { item_id, type, quantity };
             if (type === 'purchase') {
@@ -370,6 +411,17 @@
 
         btn.disabled = true;
         try {
+            if (newItem) {
+                const created = await api.post('/inventory-items', newItem);
+                payload.item_id = created.id;
+                // اگر ثبت خرید خطا داد، تلاش دوباره کالای تکراری نسازد
+                items.push(created);
+                const sel = card.querySelector('[data-f="item_id"]');
+                sel.add(new Option(`${created.name} (${created.unit})`, created.id));
+                sel.value = String(created.id);
+                draft.item_id = created.id; draft.new_item = null;
+                card.querySelector('[data-newitem]').hidden = true;
+            }
             await api.post(url, payload);
             UI.toast('ثبت شد.', 'ok');
             addMsg('assistant', k === 'inventory' ? '✓ در انبار ثبت شد.' : '✓ در حسابداری ثبت شد.');
