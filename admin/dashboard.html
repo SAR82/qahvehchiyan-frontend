@@ -106,7 +106,7 @@
             const t = e.target.closest('[data-pa]');
             if (!t) return;
             if (t.dataset.pa === 'new-cafe') openCafeForm();
-            if (t.dataset.pa === 'new-plan') openPlanForm();
+            if (t.dataset.pa === 'new-plan') openPlanForm(null);
         });
         function route() {
             let tab = location.hash.slice(1);
@@ -144,7 +144,7 @@
 
         function daysCell(c) {
             if (c.days_remaining === null || c.days_remaining === undefined) return '<span class="cs-hint">بدون اشتراک</span>';
-            return `<span class="${c.days_remaining <= 5 ? 'ad-red' : ''}">${c.days_remaining} روز مانده</span>`;
+            return html`<b>${c.plan_name || ''}</b><br><span class="${c.days_remaining <= 5 ? 'ad-red' : ''}">${c.days_remaining} روز مانده</span>`.toString();
         }
 
         function renderCafes() {
@@ -205,19 +205,45 @@
         }
 
         async function activateSubscription(c) {
-            const ok = await UI.confirm({
-                title: `فعال‌سازی اشتراک «${c.name}»`,
-                message: 'اشتراک این کافه با پلن شماره ۱ فعال می‌شود؛ اگر اشتراک فعال دارد، به مدت آن پلن تمدید می‌شود.',
-                confirmText: 'فعال‌سازی',
+            let list;
+            try { list = (await adminApi.get('/admin/plans')).filter(p => p.is_active); } catch (err) { return apiErr(err); }
+            if (!list.length) return UI.toast('اول در بخش «پلن‌ها» یک پلن فعال بسازید.', 'err');
+            const active = !!c.plan_id;
+            const dlg = UI.dialog({
+                title: `اشتراک «${c.name}»`,
+                content: html`<div class="ad-form">
+                    <p class="cs-hint">${active ? `پلن فعلی: ${c.plan_name} — ${c.days_remaining} روز مانده` : 'اشتراک فعالی ندارد.'}</p>
+                    <label>پلن</label><select id="asPlan">${list.map(p => html`<option value="${p.id}" ${p.id === c.plan_id ? raw('selected') : ''}>${p.name}</option>`)}</select>
+                    <label>نوع کار</label><select id="asMode">
+                        ${active ? html`<option value="change">تغییر پلن (تاریخ پایان ثابت)</option><option value="extend">تمدید همین پلن</option>` : ''}
+                        <option value="restart">فعال‌سازی از امروز</option></select>
+                    <div id="asDaysBox"><label>مدت (روز) — خالی یعنی مدت خود پلن</label><input type="number" id="asDays" min="1"></div></div>`,
+                actions: [
+                    {
+                        label: 'ثبت', close: false,
+                        onClick: async close => {
+                            if (cafeBusy) return false;
+                            const q = s => dlg.body.querySelector(s);
+                            const payload = { plan_id: Number(q('#asPlan').value), mode: q('#asMode').value };
+                            if (payload.mode !== 'change' && q('#asDays').value) payload.duration_days = Number(q('#asDays').value);
+                            cafeBusy = true;
+                            try {
+                                await adminApi.post(`/admin/cafes/${c.id}/activate-subscription`, payload);
+                                UI.toast('اشتراک ثبت شد.', 'ok');
+                                close(true);
+                                await refreshAll();
+                            } catch (err) { if (err && err.status === 422) UI.toast(firstError(err), 'err'); else apiErr(err); }
+                            cafeBusy = false;
+                            return false;
+                        },
+                    },
+                    { label: 'انصراف', variant: 'outline' },
+                ],
             });
-            if (!ok || cafeBusy) return;
-            cafeBusy = true;
-            try {
-                await adminApi.post(`/admin/cafes/${c.id}/activate-subscription`, { plan_id: 1 });
-                UI.toast('اشتراک با موفقیت فعال شد.', 'ok');
-                await refreshAll();
-            } catch (err) { apiErr(err); }
-            cafeBusy = false;
+            const mode = dlg.body.querySelector('#asMode');
+            const sync = () => { dlg.body.querySelector('#asDaysBox').hidden = mode.value === 'change'; };
+            mode.addEventListener('change', sync);
+            sync();
         }
 
         async function impersonateCafe(c) {
@@ -320,17 +346,34 @@
 
         // ---------- پلن‌ها ----------
         let plans = [];
+        const FEATURES = {
+            menu_online: 'منوی آنلاین', inventory: 'انبار و رسپی', discounts: 'کد تخفیف', accounting: 'حسابداری',
+            reports_full: 'گزارش‌های کامل', price_suggestions: 'قیمت پیشنهادی', ai: 'دستیار هوشمند',
+        };
+        const LIMITS = [['max_users', 'حداکثر کارمند (با مالک)'], ['max_tables', 'حداکثر میز'], ['max_products', 'حداکثر محصول'], ['ai_monthly_limit', 'پیام دستیار در ماه']];
+        const PRESETS = {
+            'برنزی': { features: [], max_users: 2, max_tables: 10, max_products: 30, ai_monthly_limit: 0 },
+            'نقره‌ای': { features: ['menu_online', 'inventory', 'discounts'], max_users: 5, max_tables: 25, max_products: 100, ai_monthly_limit: 0 },
+            'طلایی': { features: Object.keys(FEATURES), max_users: null, max_tables: null, max_products: null, ai_monthly_limit: 300 },
+        };
+        const planSummary = p => {
+            const f = p.features === null || p.features === undefined ? 'همه‌ی قابلیت‌ها'
+                : (p.features.map(k => FEATURES[k] || k).join('، ') || 'فقط امکانات پایه');
+            const l = LIMITS.filter(([k]) => p[k] !== null && p[k] !== undefined).map(([k, t]) => `${t}: ${p[k]}`).join(' ، ');
+            return html`<div style="font-size:12px; max-width:340px;">${f}${l ? html`<br><span class="cs-hint">${l}</span>` : ''}</div>`;
+        };
         async function loadPlans() {
             const box = $('planList');
             if (plans.length === 0) box.innerHTML = UI.stateLoading();
             try {
                 plans = await adminApi.get('/admin/plans');
                 if (plans.length === 0) { box.innerHTML = UI.stateEmpty('پلنی تعریف نشده', 'با «افزودن پلن» اولین پلن را بسازید.'); return; }
-                box.innerHTML = html`<table class="ui-table"><thead><tr><th>نام</th><th>قیمت (تومان)</th><th>مدت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                box.innerHTML = html`<table class="ui-table"><thead><tr><th>نام</th><th>قیمت (تومان)</th><th>مدت</th><th>امکانات</th><th>وضعیت</th><th>عملیات</th></tr></thead>
                     <tbody>${plans.map(p => html`<tr>
-                        <td><b>${p.name}</b></td><td class="ui-num">${money(p.price)}</td><td>${p.duration_days} روز</td>
+                        <td><b>${p.name}</b></td><td class="ui-num">${money(p.price)}</td><td>${p.duration_days} روز</td><td>${planSummary(p)}</td>
                         <td><span class="ui-badge ${p.is_active ? 'ui-ok' : 'ui-pending'}">${p.is_active ? 'فعال' : 'غیرفعال'}</span></td>
-                        <td><div class="ad-acts"><button type="button" class="ui-btn ui-outline ui-sm" data-plan-act="toggle" data-id="${p.id}">${p.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
+                        <td><div class="ad-acts"><button type="button" class="ui-btn ui-outline ui-sm" data-plan-act="edit" data-id="${p.id}">ویرایش</button>
+                        <button type="button" class="ui-btn ui-outline ui-sm" data-plan-act="toggle" data-id="${p.id}">${p.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
                         <button type="button" class="ui-btn ui-danger ui-sm" data-plan-act="delete" data-id="${p.id}">حذف</button></div></td></tr>`)}</tbody></table>`;
             } catch (err) { box.innerHTML = UI.stateError(err.message); apiErr(err); }
         }
@@ -340,6 +383,7 @@
             const p = plans.find(x => String(x.id) === t.dataset.id);
             if (!p) return;
             try {
+                if (t.dataset.planAct === 'edit') return openPlanForm(p);
                 if (t.dataset.planAct === 'toggle') {
                     await adminApi.patch(`/admin/plans/${p.id}`, { is_active: !p.is_active });
                     loadPlans();
@@ -354,25 +398,36 @@
         });
 
         let savingPlan = false;
-        function openPlanForm() {
+        function openPlanForm(plan) {
+            const p = plan || { name: '', price: '', duration_days: 30, features: null };
+            const on = k => p.features === null || p.features === undefined || p.features.includes(k);
             const dlg = UI.dialog({
-                title: 'افزودن پلن جدید',
+                title: plan ? `ویرایش «${plan.name}»` : 'افزودن پلن جدید',
                 content: html`<div class="ad-form">
-                    <label for="plName">نام پلن</label><input type="text" id="plName" autocomplete="off">
-                    <label for="plPrice">قیمت (تومان)</label><input type="number" id="plPrice" min="0">
-                    <label for="plDays">مدت اعتبار (روز)</label><input type="number" id="plDays" min="1"></div>`,
+                    <label>قالب آماده (اختیاری)</label><select id="plPreset"><option value="">—</option>${Object.keys(PRESETS).map(n => html`<option>${n}</option>`)}</select>
+                    <label for="plName">نام پلن</label><input type="text" id="plName" autocomplete="off" value="${p.name}">
+                    <label for="plPrice">قیمت (تومان)</label><input type="number" id="plPrice" min="0" value="${p.price === '' ? '' : Number(p.price)}">
+                    <label for="plDays">مدت اعتبار (روز)</label><input type="number" id="plDays" min="1" value="${p.duration_days}">
+                    <label>قابلیت‌ها (صندوق، محصولات، میز و گزارش فروش همیشه باز است)</label>
+                    ${Object.entries(FEATURES).map(([k, t]) => html`<label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" style="width:auto; margin:0;" data-feature="${k}" ${on(k) ? raw('checked') : ''}> ${t}</label>`)}
+                    <p class="cs-hint">سقف‌ها: خالی یعنی نامحدود.</p>
+                    ${LIMITS.map(([k, t]) => html`<label>${t}</label><input type="number" min="0" data-limit="${k}" value="${p[k] === null || p[k] === undefined ? '' : p[k]}">`)}</div>`,
                 actions: [
                     {
-                        label: 'افزودن پلن', close: false,
+                        label: 'ذخیره', close: false,
                         onClick: async close => {
                             if (savingPlan) return false;
                             const q = s => dlg.body.querySelector(s);
                             const name = q('#plName').value.trim(), price = q('#plPrice').value, days = q('#plDays').value;
-                            if (!name || price === '' || days === '') { UI.toast('همه‌ی فیلدها الزامی است.', 'err'); return false; }
+                            if (!name || price === '' || days === '') { UI.toast('نام، قیمت و مدت الزامی است.', 'err'); return false; }
+                            const payload = { name, price: Number(price), duration_days: Number(days),
+                                features: [...dlg.body.querySelectorAll('[data-feature]:checked')].map(x => x.dataset.feature) };
+                            dlg.body.querySelectorAll('[data-limit]').forEach(x => { payload[x.dataset.limit] = x.value === '' ? null : Number(x.value); });
                             savingPlan = true;
                             try {
-                                await adminApi.post('/admin/plans', { name, price: Number(price), duration_days: Number(days) });
-                                UI.toast('پلن افزوده شد.', 'ok');
+                                if (plan) await adminApi.patch(`/admin/plans/${plan.id}`, payload);
+                                else await adminApi.post('/admin/plans', payload);
+                                UI.toast('پلن ذخیره شد.', 'ok');
                                 close(true);
                                 loadPlans();
                             } catch (err) { if (err && err.status === 422) UI.toast(firstError(err), 'err'); else apiErr(err); }
@@ -383,7 +438,13 @@
                     { label: 'انصراف', variant: 'outline' },
                 ],
             });
-            dlg.body.querySelector('#plName').focus();
+            dlg.body.querySelector('#plPreset').addEventListener('change', e => {
+                const preset = PRESETS[e.target.value];
+                if (!preset) return;
+                if (!dlg.body.querySelector('#plName').value) dlg.body.querySelector('#plName').value = e.target.value;
+                dlg.body.querySelectorAll('[data-feature]').forEach(x => { x.checked = preset.features.includes(x.dataset.feature); });
+                dlg.body.querySelectorAll('[data-limit]').forEach(x => { const v = preset[x.dataset.limit]; x.value = v === null ? '' : v; });
+            });
         }
 
         // ---------- گزارش مالی ----------

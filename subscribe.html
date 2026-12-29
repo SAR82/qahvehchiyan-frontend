@@ -62,7 +62,10 @@
                 const urgent = s.days_remaining <= 5;
                 box.innerHTML = html`
                     <p>پلن فعلی: <strong>${s.plan_name}</strong></p>
-                    <p style="${urgent ? 'color:var(--ui-brick); font-weight:700;' : ''}">${s.days_remaining} روز تا پایان اشتراک باقی مانده (تا ${jalaliFromIso(s.end_date)})</p>`;
+                    <p style="${urgent ? 'color:var(--ui-brick); font-weight:700;' : ''}">${s.days_remaining} روز تا پایان اشتراک باقی مانده (تا ${jalaliFromIso(s.end_date)})</p>
+                    <p class="cs-hint">${[['کارمند', 'users', 'max_users'], ['میز', 'tables', 'max_tables'], ['محصول', 'products', 'max_products'], ['پیام دستیار این ماه', 'ai_messages', 'ai_monthly_limit']]
+                        .filter(x => s.limits && s.limits[x[2]] !== null && !(x[2] === 'ai_monthly_limit' && !s.features.includes('ai')))
+                        .map(x => `${x[0]}: ${s.usage[x[1]]} از ${s.limits[x[2]]}`).join(' ، ')}</p>`;
             } catch (err) {
                 box.innerHTML = UI.stateError(UI.errorText(err));
             }
@@ -76,13 +79,30 @@
                 return;
             }
             try {
-                const plans = await api.get('/subscription-plans');
+                const [plans, st] = await Promise.all([api.get('/subscription-plans'), api.get('/subscription-status')]);
+                const quotes = st.quotes || {};
+                const n = v => Number(v).toLocaleString();
+                const label = q => q.type === 'upgrade' ? `ارتقا با پرداخت ${n(q.amount)} تومان`
+                    : q.type === 'renew' ? 'تمدید / خرید این پلن' : 'خرید این پلن';
+                const note = q => q.type === 'upgrade'
+                    ? `فقط مابه‌التفاوت ${q.remaining_days} روز باقی‌مانده؛ تاریخ پایان تغییر نمی‌کند.`
+                    : (q.message || '');
                 list.innerHTML = plans.map(p => html`<div class="pub-plan${String(p.id) === String(chosenPlan) ? ' pub-on' : ''}" id="plan-${p.id}" style="margin-bottom:14px;">
                     ${String(p.id) === String(chosenPlan) ? html`<span class="ui-badge ui-ok" style="margin-bottom:6px;">پلن انتخاب‌شده</span>` : ''}
                     <b>${p.name}</b>
                     <div class="pub-price">${Number(p.price).toLocaleString()} <small>تومان</small></div>
                     <div class="pub-dur">اعتبار ${p.duration_days} روز</div>
-                    <button type="button" class="ui-btn ui-block" data-plan="${p.id}">خرید این پلن</button>
+                    <ul style="padding-inline-start:18px; line-height:2; font-size:13px;">
+                        <li>صندوق، محصولات، میزها و گزارش فروش</li>
+                        ${(p.feature_labels || []).map(f => html`<li>${f}</li>`)}
+                        ${p.max_users !== null ? html`<li>تا ${p.max_users} کارمند</li>` : ''}
+                        ${p.max_tables !== null ? html`<li>تا ${p.max_tables} میز</li>` : ''}
+                        ${p.max_products !== null ? html`<li>تا ${p.max_products} محصول</li>` : ''}
+                        ${p.ai_monthly_limit ? html`<li>${p.ai_monthly_limit} پیام دستیار در ماه</li>` : ''}
+                    </ul>
+                    ${note(quotes[p.id] || {}) ? html`<p class="cs-hint">${note(quotes[p.id])}</p>` : ''}
+                    ${(quotes[p.id] || {}).type === 'blocked' ? ''
+                        : html`<button type="button" class="ui-btn ui-block" data-plan="${p.id}">${label(quotes[p.id] || {})}</button>`}
                 </div>`).join('');
                 const chosen = $('plan-' + chosenPlan);
                 if (chosen) chosen.scrollIntoView({ block: 'center' });

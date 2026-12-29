@@ -237,6 +237,7 @@
     <script src="js/api.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/ui.js"></script>
+    <script src="js/plan-gate.js"></script>
     <script src="js/jalali.js"></script>
     <script src="js/money-input.js"></script>
     <script src="js/manage-tx-edit.js"></script>
@@ -269,15 +270,35 @@
             document.getElementById(`tab-${tab}`).style.display = 'block';
             UI.setPage(TABS[tab].label, ['مدیریت', TABS[tab].label]);
             renderPageActions(tab);
+            if (PlanGate.blockTab(tab)) { shell.actions.innerHTML = ''; return; }
+            applyPlan();
 
             if (tab === 'products') loadProducts();
             if (tab === 'users') loadUsers();
             if (tab === 'reports') loadReports();
             if (tab === 'inventory') loadInventory();
-            if (tab === 'finance') showFinSection(finSection);
+            if (tab === 'finance') {
+                if (!PlanGate.has('accounting')) finSection = 'disc';
+                else if (finSection === 'disc' && !PlanGate.has('discounts')) finSection = 'tx';
+                showFinSection(finSection);
+            }
             if (tab === 'tables') loadTables();
             if (tab === 'ai') loadAiTab();    
             if (tab === 'menu') loadMenuTab();        
+        }
+
+        // بخش‌های ریزتر خارج از پلن را پنهان می‌کند
+        function applyPlan() {
+            const hide = (el, off) => { if (el) el.style.display = off ? 'none' : ''; };
+            const one = s => document.querySelector(s);
+            hide(one('[data-pa="pricing-settings"]'), !PlanGate.has('price_suggestions'));
+            hide(one('[data-pa="price-suggestions"]'), !PlanGate.has('price_suggestions'));
+            hide(one('#chBusy') && one('#chBusy').closest('.ui-card'), !PlanGate.has('reports_full'));
+            hide(one('#lowStockReport') && one('#lowStockReport').closest('.ui-card'), !PlanGate.has('inventory'));
+            hide(one('#financeTabs [data-fin="tx"]'), !PlanGate.has('accounting'));
+            hide(one('#financeTabs [data-fin="pl"]'), !PlanGate.has('accounting'));
+            hide(one('#financeTabs [data-fin="disc"]'), !PlanGate.has('discounts'));
+            hide(one('[data-pa="add-fin"]'), !PlanGate.has('accounting'));
         }
 
         function renderPageActions(tab) {
@@ -347,8 +368,10 @@
         }
         function initRouter() {
             window.addEventListener('hashchange', route);
-            if (UI.can('inventory.write')) loadLowStockBanner();
-            route();
+            PlanGate.ready.then(() => {
+                if (UI.can('inventory.write') && PlanGate.has('inventory')) loadLowStockBanner();
+                route();
+            });
         }
 
         function showError(msg) { UI.toast(msg, 'err'); }
@@ -1024,7 +1047,7 @@ function openUserEdit(u) {
                         <div class="ui-stat"><small>میانگین هر سفارش</small><b>${money(r.average_order_value)} <span style="font-size:12px;">تومان</span></b></div>`;
                 }).catch(err => fail(sales, err)),
 
-                api.get(`/reports/busy-hours?from=${from}&to=${to}`).then(chBusyLoad)
+                PlanGate.has('reports_full') && api.get(`/reports/busy-hours?from=${from}&to=${to}`).then(chBusyLoad)
                     .catch(err => { $id('chBusy').innerHTML = UI.stateError(err.message); }),
 
                 api.get(`/reports/top-products?from=${from}&to=${to}`).then(r => {
@@ -1048,7 +1071,7 @@ function openUserEdit(u) {
                             <tr><td><b>مجموع</b></td><td></td><td class="ui-num">${money(r.total)}</td></tr></tbody></table>`;
                 }).catch(err => fail(pay, err)),
 
-                api.get('/reports/low-stock').then(r => {
+                PlanGate.has('inventory') && api.get('/reports/low-stock').then(r => {
                     low.innerHTML = r.items.length === 0
                         ? UI.stateEmpty('همه‌ی کالاها موجودی کافی دارند', '')
                         : html`<table class="ui-table"><thead><tr><th>کالا</th><th>موجودی فعلی</th></tr></thead>
@@ -1617,6 +1640,7 @@ function openUserEdit(u) {
         const GP_REASONS = { no_recipe: 'رسپی ندارد', no_purchase: 'خرید یکی از مواد ثبت نشده' };
         async function loadGrossProfit(from, to) {
             const box = $id('finGross');
+            if (!PlanGate.has('reports_full')) { box.innerHTML = ''; return; }
             box.innerHTML = UI.stateLoading();
             const r0 = n => money(Math.round(Number(n) || 0));
             const pct = n => `${(Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}٪`;

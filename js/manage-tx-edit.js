@@ -97,12 +97,13 @@
         const full = canFullEdit();
         const q0 = Number(t.quantity);
         const shownQty = t.type === 'adjustment' ? q0 : Math.abs(q0);
+        const shownTotal = t.unit_cost == null ? '' : Math.round(Math.abs(q0) * Number(t.unit_cost) * 100) / 100;
         const content = html`<div class="pr-form">
             ${full ? html`
                 <label>کالا</label><select data-f="item_id">${items.map(i => html`<option value="${i.id}" ${i.id === t.item_id ? raw('selected') : ''}>${i.name} (${i.unit})</option>`)}</select>
                 <label>نوع</label><select data-f="type">${Object.entries(INV_TYPES).map(([v, l]) => html`<option value="${v}" ${t.type === v ? raw('selected') : ''}>${l}</option>`)}</select>
                 <label>مقدار (برای تنظیم موجودی: میزان تغییر، + یا −)</label><input type="text" data-f="quantity" dir="ltr" inputmode="decimal" value="${shownQty}">
-                <label>قیمت واحد (تومان)</label><input type="text" data-f="unit_cost" dir="ltr" inputmode="decimal" value="${t.unit_cost == null ? '' : Number(t.unit_cost)}">`
+                <label>قیمت کل (تومان)</label>${money('total_cost', shownTotal === '' ? null : shownTotal)}`
             : html`<p class="cs-hint">${t.item.name} — ${INV_TYPES[t.type] || t.type} ${Math.abs(q0)} ${t.item.unit}</p>`}
             <label>تأمین‌کننده</label><input type="text" data-f="supplier" maxlength="255" value="${t.supplier || ''}">
             <label>شماره فاکتور</label><input type="text" data-f="reference_number" maxlength="255" value="${t.reference_number || ''}">
@@ -112,9 +113,13 @@
             const payload = { supplier: g('supplier') || null, reference_number: g('reference_number') || null };
             if (full) {
                 const qty = Number(enNum(g('quantity')));
-                const cost = g('unit_cost') === '' ? null : Number(enNum(g('unit_cost')));
-                if (!qty || Number.isNaN(cost)) { UI.toast('مقدار و قیمت را درست وارد کنید.', 'err'); return false; }
-                Object.assign(payload, { item_id: Number(g('item_id')), type: g('type'), quantity: qty, unit_cost: cost, note: g('note') || null });
+                const total = g('total_cost') === '' ? null : Number(enNum(g('total_cost')));
+                if (!qty || Number.isNaN(total)) { UI.toast('مقدار و قیمت را درست وارد کنید.', 'err'); return false; }
+                Object.assign(payload, { item_id: Number(g('item_id')), type: g('type'), quantity: qty, note: g('note') || null });
+                // قیمت واحد از قیمت کل حساب می‌شود؛ اگر مقدار و قیمت کل عوض نشده، دست نمی‌خورد (خطای گرد کردن)
+                if (total !== (shownTotal === '' ? null : shownTotal) || Math.abs(qty) !== Math.abs(q0)) {
+                    payload.unit_cost = total === null ? null : Number((total / Math.abs(qty)).toFixed(6));
+                }
             }
             return api.put(`/inventory-transactions/${id}`, payload);
         });

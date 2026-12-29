@@ -284,6 +284,10 @@
                         <b>${p.name}</b>
                         <div class="pub-price">${Number(p.price).toLocaleString()} <small>تومان</small></div>
                         <div class="pub-dur">اعتبار ${p.duration_days} روز</div>
+                        <ul class="pub-dur" style="padding-inline-start:18px; line-height:2;">
+                            <li>صندوق، محصولات، میزها و گزارش فروش</li>
+                            ${(p.feature_labels || []).map(f => html`<li>${f}</li>`)}
+                        </ul>
                         <button type="button" class="ui-btn ui-outline ui-block" data-plan="${p.id}">${loggedIn ? 'انتخاب این پلن' : 'ثبت‌نام و انتخاب این پلن'}</button>
                     </div>`).join('');
             } catch (err) {
